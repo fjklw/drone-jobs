@@ -35,6 +35,7 @@
 | `jobs/sources/` | 수집기: `saramin`, `jobkorea`, `alio`, `hanwha`, `recruiter` |
 | `jobs/config.py` | `검색설정.txt` 읽기 + 분야·직무 판정 |
 | `jobs/notify.py` | ntfy 알림. `python -m jobs.notify --dry-run` 으로 미리보기 |
+| `tests/` | 분류·날짜·알림 규칙 테스트 (`python -m unittest discover -s tests -t .`, push 때 Actions 가 실행) |
 | `docs/` | 휴대폰 웹앱 (`jobs.json` 이 데이터) |
 | `output/seen.json` | 공고별 처음 본 날 ('신규' 판정) |
 | `output/notified.json` | 보낸 알림 기록 (중복 방지) |

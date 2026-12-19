@@ -1,0 +1,24 @@
+# 수집 규칙(검색설정.txt·분류·날짜·알림) 테스트 — 설정을 고쳐 push 할 때 잘못 걸리는 공고가 생기지 않았는지 확인
+name: 규칙 테스트
+
+on:
+  push:
+    branches: [main]
+    paths: ["jobs/**", "tests/**", "검색설정.txt", ".github/workflows/test.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -t . -v

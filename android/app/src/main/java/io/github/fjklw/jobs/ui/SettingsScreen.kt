@@ -54,12 +54,14 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
     var updMsg by remember { mutableStateOf("") }
     val rule = prefs.alert
     var words by remember { mutableStateOf(rule.words) }
-    LaunchedEffect(rule.words) { if (words.isEmpty()) words = rule.words }
+    var wordsLoaded by remember { mutableStateOf(rule.words.isNotEmpty()) }
+    // 저장값이 늦게 도착하는 경우(화면을 막 연 직후) 한 번만 채움
+    LaunchedEffect(rule.words) { if (!wordsLoaded && rule.words.isNotEmpty()) { words = rule.words; wordsLoaded = true } }
 
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("설정", fontWeight = FontWeight.Bold) },
-            navigationIcon = { TextButton(onClick = { vm.setAlert(rule.copy(words = words)); onBack() }) { Text("◀ 닫기") } },
+            navigationIcon = { TextButton(onClick = onBack) { Text("◀ 닫기") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
     }) { pad ->
@@ -89,13 +91,11 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
                 CheckLine("신입 지원 가능한 공고만", rule.juniorOnly, null) { vm.setAlert(rule.copy(juniorOnly = !rule.juniorOnly)) }
                 Sub("꼭 들어갈 말 (쉼표로 구분, 하나만 맞아도 됨)")
                 OutlinedTextField(
-                    value = words, onValueChange = { words = it },
+                    // 입력할 때마다 저장 (뒤로 가기로 닫아도 남도록)
+                    value = words, onValueChange = { words = it; wordsLoaded = true; vm.setAlert(rule.copy(words = it)) },
                     placeholder = { Text("예: 비행제어, 임베디드, 대전") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (words != rule.words) {
-                    TextButton(onClick = { vm.setAlert(rule.copy(words = words)) }) { Text("저장") }
-                }
                 val n = data.live.count { rule.copy(words = words).matches(it) }
                 Note("지금 목록 기준으로 조건에 맞는 공고: ${n}건 / 전체 ${data.live.size}건")
             }

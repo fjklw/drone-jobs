@@ -121,7 +121,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openFrom(target: String?) {
         when (target) {
             "star" -> _ui.update { it.copy(view = View.STAR, settings = false) }
-            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(newOnly = true), settings = false) }
+            // 폰이 며칠 꺼져 있었으면 알림에 서버의 '오늘 신규'가 아닌 공고도 섞이므로 필터 없이 최신순으로
+            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(), settings = false) }
         }
     }
 }
