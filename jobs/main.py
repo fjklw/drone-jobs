@@ -166,6 +166,7 @@ def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
     except Exception:
         log.exception("seen.json 읽기 실패 — 새로 만듦")
         seen, first_run = {}, True
+    seed = (today - timedelta(days=1)).isoformat()
     if first_run:
         log.info("첫 실행: 지금 있는 공고는 '신규'로 표시하지 않고 알림도 보내지 않음")
     first: dict[str, str] = {}
@@ -174,7 +175,8 @@ def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
         keys = [j.key] + [a["key"] for a in j.alt]
         listed.update(keys)
         known = [seen[k] for k in keys if k in seen]
-        d = min(known) if known else t
+        # 첫 실행에서 본 것은 '어제 이전부터 있던 것'으로 기록 → 같은 날 다시 돌려도 신규로 잡히지 않음
+        d = min(known) if known else (seed if first_run else t)
         first[j.key] = "" if first_run else d     # 첫 실행: 날짜를 모르므로 비워 둠 (신규 아님)
         for k in keys:
             seen[k] = min(seen.get(k, d), d)
