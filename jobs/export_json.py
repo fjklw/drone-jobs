@@ -1,0 +1,49 @@
+"""휴대폰 웹앱(docs/)·안드로이드 앱(android/)이 읽는 데이터 파일 docs/jobs.json 생성."""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+from .config import Config
+from .models import Job
+
+
+def row(j: Job, first: str, today: str) -> dict:
+    return {
+        "key": j.key,
+        "title": j.title,
+        "company": j.company,
+        "url": j.url,
+        "source": j.source,
+        "end": j.end,                 # "" = 상시·채용시·미표시
+        "endText": j.end_text,
+        "posted": j.posted,
+        "first": first,               # 이 수집기가 처음 본 날 ("" = 첫 수집 때부터 있던 것)
+        "isNew": bool(first) and first == today,
+        "career": j.career,
+        "edu": j.edu,
+        "location": j.location,
+        "empType": j.emp_type,
+        "groups": j.groups,
+        "roles": j.roles,
+        "matchedBy": j.matched_by,
+        "alt": [{"source": a["source"], "url": a["url"]} for a in j.alt],
+    }
+
+
+def write(jobs: list[Job], first: dict[str, str], status: dict[str, str], now: datetime,
+          path: Path, cfg: Config) -> Path:
+    today = now.date().isoformat()
+    data = {
+        "schema": 1,   # 안드로이드 앱이 읽는 형식 번호. 필드는 추가만 하고, 지우거나 뜻을 바꿀 땐 올릴 것
+        "updated": now.strftime("%Y-%m-%d %H:%M"),
+        "today": today,
+        "groups": cfg.group_names,
+        "roles": cfg.role_names,
+        "status": status,
+        "jobs": [row(j, first.get(j.key, ""), today) for j in jobs],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return path

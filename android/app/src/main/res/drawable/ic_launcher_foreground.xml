@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108dp 캔버스, 가운데 66dp 안전영역 안에 쿼드콥터 (docs/icon-*.png 와 같은 모양) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 대각선 팔 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round"
+        android:pathData="M42,42L66,66 M66,42L42,66" />
+    <!-- 프로펠러 고리 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6"
+        android:pathData="M34,32m-6.6,0a6.6,6.6 0 1,0 13.2,0a6.6,6.6 0 1,0 -13.2,0
+                          M74,32m-6.6,0a6.6,6.6 0 1,0 13.2,0a6.6,6.6 0 1,0 -13.2,0
+                          M34,76m-6.6,0a6.6,6.6 0 1,0 13.2,0a6.6,6.6 0 1,0 -13.2,0
+                          M74,76m-6.6,0a6.6,6.6 0 1,0 13.2,0a6.6,6.6 0 1,0 -13.2,0" />
+    <!-- 몸통 -->
+    <path android:fillColor="#F59E0B" android:pathData="M48,48h12v12h-12z" />
+</vector>

@@ -1,0 +1,199 @@
+package io.github.fjklw.jobs.ui
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fjklw.jobs.data.Job
+import io.github.fjklw.jobs.logic.Filter
+import io.github.fjklw.jobs.logic.applyFilter
+import io.github.fjklw.jobs.logic.daysLeft
+import io.github.fjklw.jobs.ui.theme.X
+import io.github.fjklw.jobs.work.Notifier
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
+    val ctx = LocalContext.current
+    val data by vm.data.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var notifOk by remember { mutableStateOf(Notifier.canPost(ctx)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notifOk = Notifier.canPost(ctx) }
+
+    // 이 앱은 알림이 핵심이라, 공고를 처음 받으면 알림 권한을 한 번 물음
+    LaunchedEffect(data.file != null, prefs.notifAsked) {
+        if (data.file != null && !prefs.notifAsked && !Notifier.canPost(ctx)) {
+            vm.setNotifAsked()
+            requestNotifPermission()
+        }
+    }
+
+    if (ui.settings) {
+        BackHandler { vm.showSettings(false) }
+        SettingsScreen(vm, notifOk, onBack = { vm.showSettings(false) })
+        return
+    }
+
+    val env = CardEnv(vm.today, prefs.starred, data.all) { j: Job ->
+        if (j.key in prefs.starred) vm.removeStar(j.key) else vm.toggleStar(j)
+    }
+    val rows = remember(data.live, ui.filter) { data.live.applyFilter(ui.filter) }
+    val openGroups = remember { mutableStateListOf<String>() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(ui.view) { listState.scrollToItem(0) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("드론·방산 채용", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        data.file?.let {
+                            val nw = data.live.count { j -> j.isNew }
+                            val soon = data.live.count { j -> (j.daysLeft(vm.today) ?: 99) <= 7 }
+                            Text("갱신 ${it.updated} · 전체 ${data.live.size} · 신규 $nw · 7일 안 마감 $soon",
+                                fontSize = 12.sp, color = X.c.muted)
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showFilters = !showFilters }) {
+                        Text(if (ui.filter.active) "🔎•" else "🔎", fontSize = 18.sp)
+                    }
+                    IconButton(onClick = { vm.showSettings(true) }) { Text("⚙", fontSize = 20.sp) }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                for (v in View.entries) {
+                    NavigationBarItem(
+                        selected = ui.view == v,
+                        onClick = { vm.setView(v) },
+                        icon = { Text(v.icon, fontSize = 18.sp) },
+                        label = { Text(v.label) },
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            if (showFilters && ui.view != View.STAR) FilterPanel(ui.filter, data, vm::setFilter)
+
+            update?.let { u ->
+                Banner("새 버전 ${u.tag} 이 있습니다.", "받기", { openUrl(ctx, u.apkUrl.ifEmpty { u.pageUrl }) })
+            }
+            if (!notifOk) {
+                Banner("알림이 꺼져 있어 새 공고·마감 알림이 오지 않습니다.", "켜기", {
+                    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                }, warn = true)
+            }
+            data.error?.let { Banner(it, "다시 시도", vm::refresh, warn = true) }
+            if (!showFilters && ui.filter.active && ui.view != View.STAR) {
+                Banner("필터 적용 중 · ${rows.size}건", "해제", { vm.setFilter(Filter()) })
+            }
+
+            if (data.loading && data.file == null) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                }
+                return@Column
+            }
+
+            PullToRefreshBox(isRefreshing = data.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+                    when (ui.view) {
+                        View.LATEST -> latestView(rows, env)
+                        View.DEADLINE -> deadlineView(rows, env)
+                        View.GROUP -> {
+                            val groups = data.file?.groups.orEmpty()
+                                .let { all -> if (ui.filter.groups.isEmpty()) all else all.filter { it in ui.filter.groups } }
+                            groupView(rows, groups, openGroups, env)
+                        }
+                        View.STAR -> starView(env)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterPanel(f: Filter, data: DataState, onChange: (Filter) -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        OutlinedTextField(
+            value = f.query, onValueChange = { onChange(f.copy(query = it)) },
+            placeholder = { Text("회사·공고·지역 검색 (예: 제어, 대전)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(f.newOnly, { onChange(f.copy(newOnly = !f.newOnly)) }, { Text("신규만") })
+            FilterChip(f.juniorOnly, { onChange(f.copy(juniorOnly = !f.juniorOnly)) }, { Text("신입 가능") })
+            if (f.active) FilterChip(false, { onChange(Filter()) }, { Text("모두 해제") })
+        }
+        val groupCnt = data.live.flatMap { it.groups }.groupingBy { it }.eachCount()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            data.file?.groups.orEmpty().filter { (groupCnt[it] ?: 0) > 0 }.forEach { g ->
+                val on = g in f.groups
+                FilterChip(on, { onChange(f.copy(groups = if (on) f.groups - g else f.groups + g)) }, { Text("$g ${groupCnt[g]}") })
+            }
+        }
+        val roleCnt = data.live.flatMap { it.roles }.groupingBy { it }.eachCount()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            data.file?.roles.orEmpty().filter { (roleCnt[it] ?: 0) > 0 }.forEach { r ->
+                val on = r in f.roles
+                FilterChip(on, { onChange(f.copy(roles = if (on) f.roles - r else f.roles + r)) }, { Text("$r ${roleCnt[r]}") })
+            }
+        }
+    }
+}

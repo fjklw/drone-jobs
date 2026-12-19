@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+logs/
+output/*.xlsx
+output/_run.txt
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+*.jks
+*.keystore
+KEYSTORE_BASE64.txt

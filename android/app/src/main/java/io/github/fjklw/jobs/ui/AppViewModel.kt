@@ -1,0 +1,127 @@
+package io.github.fjklw.jobs.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.fjklw.jobs.BuildConfig
+import io.github.fjklw.jobs.JobsApp
+import io.github.fjklw.jobs.data.Job
+import io.github.fjklw.jobs.data.JobsFile
+import io.github.fjklw.jobs.data.UpdateCache
+import io.github.fjklw.jobs.data.UpdateChecker
+import io.github.fjklw.jobs.data.UserPrefs
+import io.github.fjklw.jobs.logic.AlertRule
+import io.github.fjklw.jobs.logic.Filter
+import io.github.fjklw.jobs.logic.isPast
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+enum class View(val label: String, val icon: String) {
+    LATEST("최신순", "☰"), DEADLINE("마감순", "⏳"), GROUP("분야별", "🏷"), STAR("관심", "★")
+}
+
+data class DataState(
+    val file: JobsFile? = null,
+    val all: Map<String, Job> = emptyMap(),   // 지난 것 포함 (★ 화면용)
+    val live: List<Job> = emptyList(),        // 마감 안 지난 것
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val error: String? = null,
+)
+
+data class UiState(
+    val view: View = View.LATEST,
+    val filter: Filter = Filter(),
+    val settings: Boolean = false,
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = (app as JobsApp).container
+    val today: String = LocalDate.now().toString()
+
+    private val _data = MutableStateFlow(DataState())
+    val data: StateFlow<DataState> = _data.asStateFlow()
+
+    private val _ui = MutableStateFlow(UiState())
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    val prefs: StateFlow<UserPrefs> = c.prefs.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs())
+
+    /** 새 버전이 있으면 그 정보, 없으면 null */
+    val update: StateFlow<UpdateCache?> = c.prefs.update
+        .map { u -> u.takeIf { it.tag.isNotEmpty() && UpdateChecker.isNewer(it.tag, BuildConfig.VERSION_NAME) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        viewModelScope.launch {
+            c.jobs.cached()?.let { setFile(it) }
+            refresh()
+        }
+        viewModelScope.launch { checkUpdate(force = false) }
+    }
+
+    private fun setFile(f: JobsFile) {
+        _data.update {
+            it.copy(file = f, all = f.jobs.associateBy { j -> j.key }, live = f.jobs.filter { j -> !j.isPast(today) },
+                loading = false)
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _data.update { it.copy(refreshing = true) }
+            try {
+                val f = c.jobs.refresh()
+                setFile(f)
+                c.prefs.seedIfNeeded(f.jobs.map { it.key }, today)
+                _data.update { it.copy(error = null) }
+            } catch (e: Exception) {
+                _data.update {
+                    it.copy(error = if (it.file == null) "공고를 불러오지 못했습니다. 인터넷 연결을 확인하세요."
+                                    else "새 공고를 받지 못해 저장된 목록을 보여 줍니다.")
+                }
+            } finally {
+                _data.update { it.copy(refreshing = false, loading = false) }
+            }
+        }
+    }
+
+    /** 최신 릴리스 정보 (하루 한 번만 실제 조회). 실패하면 null */
+    suspend fun checkUpdate(force: Boolean): UpdateCache? {
+        val last = c.prefs.update.first()
+        if (!force && System.currentTimeMillis() - last.checkedAt < 24 * 3600_000L) return last
+        return runCatching { UpdateChecker.fetch().also { c.prefs.saveUpdate(it) } }.getOrNull()
+    }
+
+    fun toggleStar(j: Job) = viewModelScope.launch { c.prefs.toggleStar(j) }
+    fun removeStar(key: String) = viewModelScope.launch { c.prefs.removeStar(key) }
+    fun setAlert(a: AlertRule) = viewModelScope.launch { c.prefs.setAlert(a) }
+    fun setNotifAsked() = viewModelScope.launch { c.prefs.setNotifAsked() }
+    fun debugForget(n: Int) = viewModelScope.launch {
+        val rule = prefs.value.alert
+        c.prefs.debugForget(_data.value.live.filter { rule.matches(it) }.take(n).map { it.key })
+    }
+
+    fun setView(v: View) = _ui.update { it.copy(view = v) }
+    fun showSettings(show: Boolean) = _ui.update { it.copy(settings = show) }
+    fun setFilter(f: Filter) = _ui.update {
+        // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)
+        it.copy(filter = f, view = if (it.view == View.STAR && f.query != it.filter.query) View.LATEST else it.view)
+    }
+
+    /** 알림을 눌러 들어온 경우 */
+    fun openFrom(target: String?) {
+        when (target) {
+            "star" -> _ui.update { it.copy(view = View.STAR, settings = false) }
+            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(newOnly = true), settings = false) }
+        }
+    }
+}

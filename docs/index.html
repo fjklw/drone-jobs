@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>드론·방산 채용</title>
+<meta name="theme-color" content="#1f4e78">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="grow">
+      <h1>드론·방산 채용</h1>
+      <div class="meta" id="meta">불러오는 중…</div>
+    </div>
+    <button class="iconbtn" id="openSettings" aria-label="알림 설정">⚙<i class="warn" id="settingsWarn" hidden></i></button>
+  </header>
+  <div class="stats" id="stats"></div>
+  <div class="controls" id="controls">
+    <div class="row">
+      <div class="seg" role="group" aria-label="보기 방식">
+        <button id="vList" aria-pressed="true">최신순</button><button id="vEnd" aria-pressed="false">마감순</button><button id="vGrp" aria-pressed="false">분야별</button><button id="vStar" aria-pressed="false">★ 관심</button>
+      </div>
+    </div>
+    <div class="row">
+      <input type="search" id="q" placeholder="회사·공고·지역 검색 (예: 제어, 대전, 한화)">
+      <button class="chip" id="onlyNew" aria-pressed="false">신규</button>
+      <button class="chip" id="onlyJunior" aria-pressed="false">신입 가능</button>
+      <button class="chip toggle" id="toggleFilt" aria-pressed="false">필터</button>
+    </div>
+    <div class="row filt"><span class="lbl">분야</span><div class="row" id="groups"></div></div>
+    <div class="row filt"><span class="lbl">직무</span><div class="row" id="roles"></div></div>
+  </div>
+  <div id="banner"></div>
+  <main id="main"></main>
+  <footer>
+    <div>수집 현황</div>
+    <ul id="status"></ul>
+    <div>매일 오전 9시 무렵 사람인·잡코리아·잡알리오(공공기관)·회사 채용 사이트에서 자동으로 모읍니다.
+      지원 전에 반드시 원문 공고에서 마감일과 자격 요건을 확인하세요.</div>
+  </footer>
+</div>
+
+<dialog id="settings">
+  <form class="dlg" method="dialog" id="settingsForm">
+    <h2>알림 설정</h2>
+    <p>매일 아침 <b>새로 올라온 공고</b>를 묶어서, ☆ 표시한 공고는 <b>마감 3일 전</b>에 ntfy 앱으로 알려 줍니다.
+       아래 조건을 하나도 고르지 않으면 새 공고 전부를 알립니다.</p>
+
+    <h3>분야</h3>
+    <div class="checkgrid" id="grpChecks"></div>
+    <h3>직무</h3>
+    <div class="checkgrid" id="roleChecks"></div>
+    <h3>꼭 들어갈 말 (쉼표로 구분, 하나만 맞아도 알림)</h3>
+    <input type="text" id="words" placeholder="예: 비행제어, 임베디드, 대전">
+
+    <h3>GitHub 연결 (설정 저장용, 처음 한 번)</h3>
+    <p>알림 서버가 내 ☆·알림 조건을 읽을 수 있도록 GitHub 저장소에 저장합니다. 연결하지 않으면 이 폰에만 저장되고, 알림은 조건 없이 새 공고 전부로 갑니다.</p>
+    <label><p>저장소 (소유자/이름)</p><input type="text" id="repo" placeholder="예: myid/jobs" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label><p>토큰 (Fine-grained, 이 저장소 Contents 읽기·쓰기)</p><input type="password" id="token" placeholder="github_pat_…" autocomplete="off"></label>
+    <div class="sync" id="syncMsg"></div>
+
+    <h3>알림 받는 휴대폰 설정</h3>
+    <ol>
+      <li>Play 스토어에서 <b>ntfy</b> 앱 설치</li>
+      <li>ntfy 앱 → <b>+</b> → 안내받은 토픽 이름 입력 → 구독</li>
+    </ol>
+    <p>안드로이드 앱을 설치했다면 ntfy 없이 앱이 직접 알림을 띄웁니다.</p>
+    <div class="acts">
+      <button value="cancel" formnovalidate>닫기</button>
+      <button value="save" class="pri" id="saveSettings">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
