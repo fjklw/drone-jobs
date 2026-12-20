@@ -17,6 +17,8 @@ from . import export_json, export_xlsx, notify
 from .models import Job, norm_company, norm_title
 from .sources import alio, jobkorea, saramin
 
+import requests
+
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = ROOT / "검색설정.txt"
 OUT = ROOT / "output"
@@ -29,6 +31,8 @@ COMPANY_SOURCES: list[str] = ["hanwha", "recruiter"]
 # 같은 공고가 여러 곳에 있으면 앞쪽 수집처의 것을 대표로 (회사 홈페이지 > 공공기관 > 사람인 > 잡코리아)
 PRIORITY = ["회사", alio.NAME, saramin.NAME, jobkorea.NAME]
 KEEP_SEEN_DAYS = 120
+DOWN_AFTER = 3   # 같은 수집처가 연달아 이만큼 접속되지 않으면 그날은 나머지 검색을 건너뜀
+CARRY_DAYS = 7   # 접속이 막힌 수집처의 공고를 지난 목록에서 이어 받는 최대 일수 (그 뒤로는 확인할 길이 없어 뺌)
 
 log = logging.getLogger("jobs")
 
@@ -59,6 +63,10 @@ class Tally:
     def __init__(self) -> None:
         self.n: dict[str, int] = {}
         self.fail: dict[str, list[str]] = {}
+        self.streak: dict[str, int] = {}     # 연속 접속 실패 횟수
+        self.down: set[str] = set()          # 접속이 안 돼 건너뛴 수집처
+        self.skipped: dict[str, int] = {}    # 건너뛴 검색 수
+        self.carried: dict[str, int] = {}    # 지난 목록에서 이어 받은 공고 수
 
     def ok(self, src: str, k: int) -> None:
         self.n[src] = self.n.get(src, 0) + k
@@ -71,7 +79,11 @@ class Tally:
         out = {}
         for src in self.n:
             s = f"공고 {kept.get(src, 0)}건 (검색 결과 {self.n[src]}건)"
-            if src in self.fail:
+            if src in self.down:
+                s += f" · 접속 안 됨 → 검색 {self.skipped.get(src, 0)}개 건너뜀"
+                if self.carried.get(src):
+                    s += f", 지난 목록 {self.carried[src]}건 유지"
+            elif src in self.fail:
                 f = self.fail[src]
                 s += f" · 실패 {len(f)}: {', '.join(f[:3])}{' …' if len(f) > 3 else ''}"
             out[src] = s
@@ -83,12 +95,21 @@ def collect(cfg: cfgmod.Config, today: date, tally: Tally) -> list[tuple[Job, bo
     raw: list[tuple[Job, bool]] = []
 
     def run(src: str, what: str, fn, public: bool = False) -> None:
+        if src in tally.down:
+            tally.skipped[src] = tally.skipped.get(src, 0) + 1
+            return
         try:
             got = fn()
         except Exception as e:  # 한 검색 실패가 전체를 막지 않도록
             tally.bad(src, what, e)
-            log.warning("%s '%s' 실패: %s", src, what, e)
+            log.warning("%s '%s' 실패: %s", src, what, str(e)[:200])
+            if isinstance(e, (requests.ConnectionError, requests.Timeout)):
+                tally.streak[src] = tally.streak.get(src, 0) + 1
+                if tally.streak[src] >= DOWN_AFTER:
+                    tally.down.add(src)
+                    log.warning("%s: %d번 연달아 접속되지 않아 오늘은 나머지 검색을 건너뜀", src, DOWN_AFTER)
             return
+        tally.streak[src] = 0
         tally.ok(src, len(got))
         raw.extend((j, public) for j in got)
 
@@ -112,8 +133,49 @@ def collect(cfg: cfgmod.Config, today: date, tally: Tally) -> list[tuple[Job, bo
             continue
         run(mod.NAME, "목록", lambda: mod.fetch(today))
     for src, k in tally.n.items():
-        log.info("%-10s 검색 결과 %d건%s", src, k, f" (실패 {len(tally.fail[src])})" if src in tally.fail else "")
+        note = (f" (접속 안 됨, {tally.skipped.get(src, 0)}개 건너뜀)" if src in tally.down
+                else f" (실패 {len(tally.fail[src])})" if src in tally.fail else "")
+        log.info("%-10s 검색 결과 %d건%s", src, k, note)
     return raw
+
+
+def carry_over(jobs: list[Job], tally: Tally, today: date) -> list[Job]:
+    """접속이 안 된 수집처의 공고는 지난 목록(docs/jobs.json)에서 이어 받는다 — 하루 막혔다고 목록에서 사라지지 않도록."""
+    if not tally.down:
+        return jobs
+    try:
+        data = json.loads(APP_DATA.read_text(encoding="utf-8"))
+        prev, prev_day = data["jobs"], data.get("today", "")
+    except (FileNotFoundError, ValueError, KeyError):
+        return jobs
+    t = today.isoformat()
+    oldest = (today - timedelta(days=CARRY_DAYS)).isoformat()
+    have = {j.key for j in jobs} | {a.get("key", "") for j in jobs for a in j.alt}
+    by_name = {(norm_company(j.company), norm_title(j.title)): j for j in jobs}
+    for r in prev:
+        if r["source"] not in tally.down or r["key"] in have or (r.get("end") and r["end"] < t):
+            continue
+        last = r.get("lastSeen") or prev_day
+        if last < oldest:
+            continue
+        k = (norm_company(r["company"]), norm_title(r["title"]))
+        if k in by_name:       # 다른 수집처에서 같은 공고를 받았으면 링크만 붙임
+            by_name[k].alt.append({"source": r["source"], "url": r["url"], "key": r["key"]})
+            continue
+        src, _, jid = r["key"].partition(":")
+        j = Job(source=src, id=jid, title=r["title"], company=r["company"], url=r["url"],
+                end=r.get("end", ""), end_text=r.get("endText", ""), posted=r.get("posted", ""),
+                career=r.get("career", ""), edu=r.get("edu", ""), location=r.get("location", ""),
+                emp_type=r.get("empType", ""), matched_by=r.get("matchedBy", ""),
+                groups=r.get("groups", []), roles=r.get("roles", []),
+                alt=[dict(a) for a in r.get("alt", [])], last_seen=last)
+        jobs.append(j)
+        by_name[k] = j
+        tally.carried[src] = tally.carried.get(src, 0) + 1
+    for src, k in tally.carried.items():
+        log.info("%s: 지난 목록에서 %d건 이어 받음", src, k)
+    jobs.sort(key=lambda j: (j.posted or "0000"), reverse=True)
+    return jobs
 
 
 # ---------------------------------------------------------------- 정리
@@ -198,7 +260,7 @@ def main() -> int:
 
     tally = Tally()
     raw = collect(cfg, today, tally)
-    jobs = tidy(raw, cfg, today)
+    jobs = carry_over(tidy(raw, cfg, today), tally, today)
     first = mark_new(jobs, today)
     new = [j for j in jobs if first[j.key] == today.isoformat()]
     kept: dict[str, int] = {}

@@ -23,6 +23,7 @@ class Job:
     groups: list[str] = field(default_factory=list)             # 분야: 방산·드론·항공우주·공공·연구기관
     roles: list[str] = field(default_factory=list)              # 직무: 연구개발·SW …
     alt: list[dict] = field(default_factory=list)               # 같은 공고의 다른 수집처 [{source,url}]
+    last_seen: str = ""    # 수집처에서 마지막으로 확인한 날. "" = 오늘 (지난 목록에서 이어 받은 공고만 값이 있음)
 
     @property
     def key(self) -> str:

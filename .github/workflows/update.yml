@@ -1,9 +1,10 @@
-# 매일 09:00(KST) 채용 공고 수집 → docs/jobs.json 갱신 → 새 공고·☆ 마감 알림(ntfy)
+# 매일 08:37(KST) 무렵 채용 공고 수집 → docs/jobs.json 갱신 → 새 공고·☆ 마감 알림(ntfy)
 name: 채용 공고 수집
 
 on:
   schedule:
-    - cron: "0 0 * * *"      # UTC 00:00 = 한국 09:00 (GitHub 사정으로 수십 분 늦어질 수 있음)
+    # UTC 23:37 = 한국 08:37. 정각은 예약이 몰려 몇 시간씩 늦어지므로 어중간한 분에
+    - cron: "37 23 * * *"
   workflow_dispatch:          # Actions 탭에서 수동 실행
 
 permissions:

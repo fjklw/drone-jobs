@@ -21,6 +21,7 @@ def row(j: Job, first: str, today: str) -> dict:
         "posted": j.posted,
         "first": first,               # 이 수집기가 처음 본 날 ("" = 첫 수집 때부터 있던 것)
         "isNew": bool(first) and first == today,
+        "lastSeen": j.last_seen or today,   # 수집처에서 마지막으로 확인한 날 (접속이 막혀 이어 받은 공고는 그 전 날짜)
         "career": j.career,
         "edu": j.edu,
         "location": j.location,
