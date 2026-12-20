@@ -36,6 +36,9 @@
 | `jobs/config.py` | `검색설정.txt` 읽기 + 분야·직무 판정 |
 | `jobs/notify.py` | ntfy 알림. `python -m jobs.notify --dry-run` 으로 미리보기 |
 | `tests/` | 분류·날짜·알림 규칙 테스트 (`python -m unittest discover -s tests -t .`, push 때 Actions 가 실행) |
+| `지원요령/` | 지원 요령집 원본 (마크다운). `공통_`·`분야_`·`직무_`·`회사_` 로 시작하는 파일 → `docs/guide.json` |
+| `jobs/guide.py` | 요령집 변환 + 공고마다 맞는 회사 요령 찾기 (`jobs.json` 의 `guide`) |
+| `jobs/advise.py` | 공고별 AI 준비 포인트 (Claude API) → `docs/advice.json` |
 | `docs/` | 휴대폰 웹앱 (`jobs.json` 이 데이터) |
 | `output/seen.json` | 공고별 처음 본 날 ('신규' 판정) |
 | `output/notified.json` | 보낸 알림 기록 (중복 방지) |
@@ -43,6 +46,16 @@
 
 PC에서는 `setup.bat` 한 번 → `run.bat` 으로 엑셀(`output/채용공고.xlsx`)을 만들 수 있습니다 (PC 실행은 알림을 보내지 않음).
 같은 공고가 여러 곳에 있으면 회사 사이트 > 잡알리오 > 사람인 > 잡코리아 순으로 하나만 남기고, 나머지는 카드의 다른 링크로 보여 줍니다.
+
+## 지원 요령 · AI 준비 포인트
+- 앱에서 공고를 누르면 '지원 준비' 화면이 열린다: 원문 열기, 이 공고 준비 포인트(AI), 회사 전형·인재상, 직무·분야·경력 이직 공통 요령. 상단 📘 는 요령집 전체.
+- **요령집**은 `지원요령/` 의 마크다운을 고치면 다음 수집 때 반영된다. 형식은 `## 소제목`, `- 목록`, 문장만. 회사 파일 첫 줄은 `별칭: 이름1, 이름2`(공고의 회사명과 맞추는 데 씀), 둘째 줄은 `확인: 날짜`.
+- **AI 준비 포인트**는 매일 수집 때 아직 분석하지 않은 공고를 신규 → 기업 목록 → 마감 임박 순으로 실행당 `ADVICE_MAX`건(기본 40)씩 분석한다.
+  - 대상은 사람인·한화·잡알리오 공고. 잡코리아·잡플렉스(회사 채용 사이트)는 robots.txt 가 본문 수집을 막아 하지 않는다(요령집만 붙음).
+  - 공고 원문은 저장하지 않고 요약만 `docs/advice.json` 에 남긴다. 목록에서 빠진 공고는 30일 뒤 지운다.
+  - 켜기: Anthropic 콘솔(https://platform.claude.com)에서 API 키를 만들고 `gh secret set ANTHROPIC_API_KEY -R fjklw/drone-jobs` 로 등록. 키가 없으면 건너뛴다.
+  - 모델·한도: 저장소 Settings → Secrets and variables → Actions → Variables 에 `ADVICE_MODEL`(기본 `claude-opus-5-5`, 저렴하게는 `claude-haiku-5-5`), `ADVICE_MAX`.
+  - 비용 추정(공고 1건 입력 약 3천·출력 약 1.5천 토큰): Opus 5.5 약 $0.04/건, Haiku 5.5 약 $0.001/건. 실제 토큰·비용은 Actions 로그의 'AI 분석' 줄에 나온다.
 
 ## 안드로이드 앱
 - 개발: Android Studio 로 `android/` 열기. 명령줄은 `cd android` → `gradlew.bat testDebugUnitTest assembleDebug`

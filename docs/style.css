@@ -126,3 +126,10 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   .toggle { display: inline-flex; }
   .controls:not(.expanded) .row.filt { display: none; }
 }
+
+/* 준비 포인트 (AI) */
+.adv { margin-top: 6px; font-size: 13px; }
+.adv summary { cursor: pointer; color: var(--accent, #2563eb); }
+.adv p { margin: 6px 0; font-weight: 600; }
+.adv ul { margin: 2px 0 6px; padding-left: 18px; }
+.adv small, .adv.note { color: var(--muted, #6b7280); }

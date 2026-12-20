@@ -90,3 +90,29 @@ def fetch(today: date) -> list[Job]:
             pass   # 상세가 안 돼도 목록 정보로 충분
         out.append(j)
     return out
+
+
+def _plain(html: str) -> str:
+    t = re.sub(r"<br\s*/?>|</p>|</li>|</div>", "\n", html or "", flags=re.I)
+    t = re.sub(r"<[^>]+>", " ", t).replace("&nbsp;", " ").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
+    return "\n".join(" ".join(x.split()) for x in t.splitlines() if x.strip())
+
+
+def detail(job_id: str) -> str:
+    """모집 단위별 직무·자격·우대 + 전형 절차 (AI 분석용, 저장하지 않음)"""
+    time.sleep(DELAY)
+    r = requests.post(API + "/api/rcRecruit/get-rcrt", timeout=30,
+                      headers={"User-Agent": UA, "Origin": "https://www.hanwhain.com",
+                               "Referer": "https://www.hanwhain.com/"},
+                      json={"rtSeq": int(job_id), "hidnKey": None, "langCd": "ko"})
+    r.raise_for_status()
+    d = r.json()["data"]["item"]
+    parts = []
+    for u in d.get("unitDt") or []:
+        parts.append(f"[모집 단위] {u.get('ruNm') or ''} / 근무지 {u.get('ruWorkpl') or ''}")
+        parts.append(_plain(u.get("ruDtlJob") or ""))
+    if d.get("rtExmProc"):
+        parts.append("[전형 절차]\n" + _plain(d["rtExmProc"]))
+    if d.get("rtEct"):
+        parts.append("[유의사항]\n" + _plain(d["rtEct"])[:800])
+    return "\n".join(p for p in parts if p.strip())

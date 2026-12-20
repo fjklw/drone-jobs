@@ -40,12 +40,13 @@ import io.github.fjklw.jobs.logic.md
 import io.github.fjklw.jobs.ui.theme.X
 
 /**
- * 공고 카드 (docs/app.js card() 와 같은 구성). 제목을 누르면 원문 공고가 브라우저로 열림
+ * 공고 카드 (docs/app.js card() 와 같은 구성). 누르면 지원 준비 화면(DetailScreen)이 열림
  * @param gone ☆ 했던 것이 수집 목록에서 사라진 경우
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -> Unit, modifier: Modifier = Modifier) {
+fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -> Unit, onOpen: () -> Unit,
+            modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val past = j.isPast(today)
     Surface(
@@ -55,7 +56,7 @@ fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, X.c.line),
     ) {
-        Row(Modifier.clickable(enabled = j.url.isNotEmpty()) { openUrl(ctx, j.url) }) {
+        Row(Modifier.clickable(onClick = onOpen)) {   // 누르면 지원 준비(상세) 화면, 원문은 그 안에서
             Column(Modifier.weight(1f).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(j.company, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = X.c.muted,

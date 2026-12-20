@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import config as cfgmod
-from . import export_json, export_xlsx, notify
+from . import advise, export_json, export_xlsx, guide, notify
 from .models import Job, norm_company, norm_title
 from .sources import alio, jobkorea, saramin
 
@@ -25,6 +25,9 @@ OUT = ROOT / "output"
 LOGS = ROOT / "logs"
 SEEN = OUT / "seen.json"                # 공고별 처음 본 날 ('신규' 판정)
 APP_DATA = ROOT / "docs" / "jobs.json"  # 휴대폰 앱 데이터
+GUIDE_DIR = ROOT / "지원요령"             # 지원 요령집 원본 (마크다운)
+GUIDE_DATA = ROOT / "docs" / "guide.json"
+ADVICE_DATA = ROOT / "docs" / "advice.json"  # 공고별 AI 준비 포인트
 
 # 회사 채용 홈페이지 수집기 (sources/ 의 모듈명). fetch(today) -> list[Job]
 COMPANY_SOURCES: list[str] = ["hanwha", "recruiter"]
@@ -268,11 +271,18 @@ def main() -> int:
         for s in {j.source, *(a["source"] for a in j.alt)}:
             kept[s] = kept.get(s, 0) + 1
     status = tally.status(kept)
+    g = guide.load(GUIDE_DIR)
+    guide.write(g, GUIDE_DATA)
+    try:  # AI 분석 실패가 수집 결과 저장을 막지 않도록
+        status["AI 분석"] = advise.run(jobs, first, today, ADVICE_DATA)
+    except Exception as e:
+        log.exception("AI 분석 실패")
+        status["AI 분석"] = f"오류 ({type(e).__name__})"
     log.info("정리 완료: 공고 %d건 (신규 %d건)", len(jobs), len(new))
     log.info("분야별: %s", ", ".join(f"{g} {sum(g in j.groups for j in jobs)}" for g in cfg.group_names))
 
     now = datetime.now()
-    app = export_json.write(jobs, first, status, now, APP_DATA, cfg)
+    app = export_json.write(jobs, first, status, now, APP_DATA, cfg, guide.tag(jobs, g))
     log.info("저장: %s", app)
     try:
         log.info("저장: %s", export_xlsx.write(jobs, first, status, now, OUT / "채용공고.xlsx", today))

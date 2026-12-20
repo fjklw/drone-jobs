@@ -35,11 +35,12 @@ class CardEnv(
     val starred: Map<String, Snapshot>,
     val all: Map<String, Job>,
     val onStar: (Job) -> Unit,
+    val onOpen: (Job) -> Unit = {},
 )
 
 private fun LazyListScope.cards(rows: List<Job>, env: CardEnv, keyPrefix: String) {
     items(rows, key = { "$keyPrefix|${it.key}" }) { j ->
-        JobCard(j = j, today = env.today, starred = j.key in env.starred, gone = j.key !in env.all, onStar = { env.onStar(j) })
+        JobCard(j = j, today = env.today, starred = j.key in env.starred, gone = j.key !in env.all, onStar = { env.onStar(j) }, onOpen = { env.onOpen(j) })
     }
 }
 

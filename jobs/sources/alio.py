@@ -54,3 +54,14 @@ def parse(html: str) -> list[Job]:
             emp_type=emp,
         ))
     return out
+
+
+def detail(job_id: str) -> str:
+    """공고 상세 페이지 글자 (응시자격·전형 등). 첨부 공고문(hwp·pdf)은 읽지 않는다."""
+    r = get(f"{BASE}/recruitview.do", params={"idx": job_id}, delay=1.0)
+    s = BeautifulSoup(r.text, "html.parser")
+    for t in s(["script", "style", "header", "footer", "nav"]):
+        t.decompose()
+    text = s.get_text("\n", strip=True)
+    i = text.find("상세요강")                     # 앞쪽 메뉴·목록은 건너뜀
+    return text[max(0, i - 1500):] if i > 0 else text

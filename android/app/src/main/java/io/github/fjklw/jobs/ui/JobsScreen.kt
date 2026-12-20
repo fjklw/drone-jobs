@@ -75,15 +75,30 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         }
     }
 
+    val guide by vm.guide.collectAsStateWithLifecycle()
+    val advice by vm.advice.collectAsStateWithLifecycle()
+
     if (ui.settings) {
         BackHandler { vm.showSettings(false) }
         SettingsScreen(vm, notifOk, onBack = { vm.showSettings(false) })
         return
     }
-
-    val env = CardEnv(vm.today, prefs.starred, data.all) { j: Job ->
-        if (j.key in prefs.starred) vm.removeStar(j.key) else vm.toggleStar(j)
+    val star = { j: Job -> if (j.key in prefs.starred) vm.removeStar(j.key) else vm.toggleStar(j); Unit }
+    ui.detail?.let { key ->
+        val j = data.all[key] ?: prefs.starred[key]?.toJob(key)
+        if (j != null) {
+            BackHandler { vm.openDetail(null) }
+            DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, onStar = { star(j) }, onBack = { vm.openDetail(null) })
+            return
+        }
     }
+    if (ui.guide) {
+        BackHandler { vm.showGuide(false) }
+        GuideScreen(guide, data.file?.groups.orEmpty(), data.file?.roles.orEmpty(), onBack = { vm.showGuide(false) })
+        return
+    }
+
+    val env = CardEnv(vm.today, prefs.starred, data.all, star) { j: Job -> vm.openDetail(j.key) }
     val rows = remember(data.live, ui.filter) { data.live.applyFilter(ui.filter) }
     val openGroups = remember { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
@@ -107,6 +122,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
                     IconButton(onClick = { showFilters = !showFilters }) {
                         Text(if (ui.filter.active) "🔎•" else "🔎", fontSize = 18.sp)
                     }
+                    IconButton(onClick = { vm.showGuide(true) }) { Text("📘", fontSize = 18.sp) }
                     IconButton(onClick = { vm.showSettings(true) }) { Text("⚙", fontSize = 20.sp) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

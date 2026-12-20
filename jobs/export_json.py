@@ -9,7 +9,7 @@ from .config import Config
 from .models import Job
 
 
-def row(j: Job, first: str, today: str) -> dict:
+def row(j: Job, first: str, today: str, guide: str = "") -> dict:
     return {
         "key": j.key,
         "title": j.title,
@@ -30,11 +30,13 @@ def row(j: Job, first: str, today: str) -> dict:
         "roles": j.roles,
         "matchedBy": j.matched_by,
         "alt": [{"source": a["source"], "url": a["url"]} for a in j.alt],
+        "guide": guide,               # 회사 지원 요령 이름 (docs/guide.json companies[].name, "" = 없음)
     }
 
 
 def write(jobs: list[Job], first: dict[str, str], status: dict[str, str], now: datetime,
-          path: Path, cfg: Config) -> Path:
+          path: Path, cfg: Config, guides: dict[str, str] | None = None) -> Path:
+    guides = guides or {}
     today = now.date().isoformat()
     data = {
         "schema": 1,   # 안드로이드 앱이 읽는 형식 번호. 필드는 추가만 하고, 지우거나 뜻을 바꿀 땐 올릴 것
@@ -43,7 +45,7 @@ def write(jobs: list[Job], first: dict[str, str], status: dict[str, str], now: d
         "groups": cfg.group_names,
         "roles": cfg.role_names,
         "status": status,
-        "jobs": [row(j, first.get(j.key, ""), today) for j in jobs],
+        "jobs": [row(j, first.get(j.key, ""), today, guides.get(j.key, "")) for j in jobs],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

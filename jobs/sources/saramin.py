@@ -73,3 +73,12 @@ def parse(html: str, today: date) -> list[Job]:
             sector=sector_text,
         ))
     return out
+
+
+def detail(job_id: str) -> str:
+    """공고 상세 본문 글자 (AI 분석용, 저장하지 않음). 이미지로만 된 공고는 거의 빈 문자열."""
+    r = get(BASE + "/zf_user/jobs/relay/view-detail", params={"rec_idx": job_id, "rec_seq": 0}, delay=1.0)
+    s = BeautifulSoup(r.text, "html.parser")
+    for t in s(["script", "style"]):
+        t.decompose()
+    return s.get_text("\n", strip=True)

@@ -23,6 +23,11 @@ jobs:
       PYTHONIOENCODING: utf-8
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      # 공고별 AI 준비 포인트 (jobs/advise.py). 키가 없으면 건너뜀.
+      # 모델·한도는 저장소 Settings → Variables 에서 바꿈 (ADVICE_MODEL 예: claude-haiku-5-5)
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ADVICE_MODEL: ${{ vars.ADVICE_MODEL }}
+      ADVICE_MAX: ${{ vars.ADVICE_MAX }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +45,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/jobs.json output/seen.json
+          git add docs/jobs.json docs/guide.json docs/advice.json output/seen.json
           [ -f output/notified.json ] && git add output/notified.json
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "공고 갱신 $(date +%F)"

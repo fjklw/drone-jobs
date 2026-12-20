@@ -1,5 +1,5 @@
 // 오프라인 대비: 항상 네트워크 먼저, 안 되면 마지막으로 받아 둔 사본 사용
-const CACHE = "jobs-v1";
+const CACHE = "jobs-v2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "jobs.json", "manifest.webmanifest", "icon-192.png"];
 
 self.addEventListener("install", e => {

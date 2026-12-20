@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.fjklw.jobs.BuildConfig
 import io.github.fjklw.jobs.JobsApp
+import io.github.fjklw.jobs.data.Advice
+import io.github.fjklw.jobs.data.GuideFile
 import io.github.fjklw.jobs.data.Job
 import io.github.fjklw.jobs.data.JobsFile
 import io.github.fjklw.jobs.data.UpdateCache
@@ -41,6 +43,8 @@ data class UiState(
     val view: View = View.LATEST,
     val filter: Filter = Filter(),
     val settings: Boolean = false,
+    val detail: String? = null,     // 열어 본 공고 key (상세 화면)
+    val guide: Boolean = false,     // 요령집 화면
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -53,6 +57,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
+    private val _guide = MutableStateFlow<GuideFile?>(null)
+    val guide: StateFlow<GuideFile?> = _guide.asStateFlow()
+    private val _advice = MutableStateFlow<Map<String, Advice>>(emptyMap())
+    val advice: StateFlow<Map<String, Advice>> = _advice.asStateFlow()
+
     val prefs: StateFlow<UserPrefs> = c.prefs.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs())
 
     /** 새 버전이 있으면 그 정보, 없으면 null */
@@ -63,6 +72,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             c.jobs.cached()?.let { setFile(it) }
+            c.guide.guide(network = false)?.let { _guide.value = it }
+            c.guide.advice(network = false)?.let { _advice.value = it }
             refresh()
         }
         viewModelScope.launch { checkUpdate(force = false) }
@@ -83,6 +94,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 setFile(f)
                 c.prefs.seedIfNeeded(f.jobs.map { it.key }, today)
                 _data.update { it.copy(error = null) }
+                // 요령집·AI 분석은 없어도 목록은 보이도록 따로, 실패는 조용히
+                c.guide.guide(network = true)?.let { _guide.value = it }
+                c.guide.advice(network = true)?.let { _advice.value = it }
             } catch (e: Exception) {
                 _data.update {
                     it.copy(error = if (it.file == null) "공고를 불러오지 못했습니다. 인터넷 연결을 확인하세요."
@@ -112,6 +126,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setView(v: View) = _ui.update { it.copy(view = v) }
     fun showSettings(show: Boolean) = _ui.update { it.copy(settings = show) }
+    fun openDetail(key: String?) = _ui.update { it.copy(detail = key) }
+    fun showGuide(show: Boolean) = _ui.update { it.copy(guide = show) }
     fun setFilter(f: Filter) = _ui.update {
         // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)
         it.copy(filter = f, view = if (it.view == View.STAR && f.query != it.filter.query) View.LATEST else it.view)
@@ -120,9 +136,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** 알림을 눌러 들어온 경우 */
     fun openFrom(target: String?) {
         when (target) {
-            "star" -> _ui.update { it.copy(view = View.STAR, settings = false) }
+            "star" -> _ui.update { it.copy(view = View.STAR, settings = false, detail = null, guide = false) }
             // 폰이 며칠 꺼져 있었으면 알림에 서버의 '오늘 신규'가 아닌 공고도 섞이므로 필터 없이 최신순으로
-            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(), settings = false) }
+            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(), settings = false, detail = null, guide = false) }
         }
     }
 }

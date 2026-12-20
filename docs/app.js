@@ -12,6 +12,9 @@ const PAGE = 60;                 // 한 번에 그리는 카드 수 (더 보기)
 
 let DATA = { jobs: [], groups: [], roles: [], status: {}, updated: "" };
 let ALL = new Map();
+let ADVICE = {};                  // advice.json: 공고별 AI 준비 포인트 (없어도 됨)
+const ADV_PARTS = [["must", "필수 스펙"], ["plus", "우대 사항"], ["pitch", "강조할 경험"],
+  ["portfolio", "경력기술서·포트폴리오"], ["interview", "예상 면접 질문"], ["caution", "지원 전 확인"]];
 const state = { view: "list", q: "", groups: new Set(), roles: new Set(), nw: false, junior: false, shown: PAGE };
 
 const d = s => { const [y, m, dd] = s.split("-").map(Number); return new Date(y, m - 1, dd); };
@@ -133,6 +136,16 @@ function deadlineBadge(j) {
   return `<span class="badge ${n <= 3 ? "hot" : n <= 7 ? "soon" : ""}">D-${n}</span>`;
 }
 
+function advice(j) {
+  const a = ADVICE[j.key];
+  if (!a) return "";
+  if (a.note) return `<div class="adv note">${esc(a.note)}</div>`;
+  const parts = ADV_PARTS.filter(([k]) => (a[k] || []).length)
+    .map(([k, t]) => `<b>${t}</b><ul>${a[k].map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("");
+  return `<details class="adv"><summary>준비 포인트 (AI)</summary><p>${esc(a.summary)}</p>${parts}
+    <small>AI가 공고를 요약한 것이라 틀릴 수 있습니다 · ${esc(a.date)}</small></details>`;
+}
+
 function card(j) {
   const key = j.key, starred = !!prefs.starred[key];
   const past = j.end && j.end < TODAY, gone = !ALL.has(key);
@@ -146,6 +159,7 @@ function card(j) {
       <div class="ti"><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a></div>
       <div class="meta">${meta}${meta ? " · " : ""}${esc(j.source || "")}${alt}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}
+      ${advice(j)}
     </div>
     <div class="badges">${gone ? '<span class="badge soon">목록에서 사라짐</span>' : ""}${j.isNew ? '<span class="badge new">신규</span>' : ""}${deadlineBadge(j)}</div>
     <button class="star" data-k="${esc(key)}" aria-pressed="${starred}" aria-label="${starred ? "관심 해제" : "관심 등록"}">${starred ? "★" : "☆"}</button>
@@ -333,6 +347,8 @@ async function start() {
   chips($("#roles"), DATA.roles, countBy(j => j.roles), state.roles);
   renderAll();
   pull();
+  fetch("advice.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {})
+    .then(a => { ADVICE = a || {}; renderAll(); }).catch(() => {});
 }
 start();
 
