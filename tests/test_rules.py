@@ -31,6 +31,11 @@ class Classify(unittest.TestCase):
         for t in ("한국방송 PD 채용", "주식 트레이더 모집", "방산시장 매장 직원", "팽성 함정리 요양보호사",
                   "전자전공 생산직 사원", "전자전문 기업 영업"):
             self.assertFalse(self.keep(t)[0], t)
+        for t, c in (("계약직 직원 채용 공고", "강진 군수 산업협동조합"), ("경리 모집", "완도군수산업협동조합")):
+            self.assertFalse(self.keep(t, c)[0], c)
+        self.assertTrue(self.keep("군수산업 원가관리")[0])
+        for t in ():
+            self.assertFalse(self.keep(t)[0], t)
 
     def test_acronym_word_boundary(self):
         self.assertTrue(self.keep("UAV 체계 엔지니어")[0])
@@ -61,6 +66,7 @@ class Classify(unittest.TestCase):
 
     def test_exclude(self):
         self.assertFalse(self.keep("드론 피트니스 트레이너")[0])
+        self.assertFalse(self.keep("[해병대군수단복지관] 파트 조리원 급구")[0])
 
 
 class Norm(unittest.TestCase):
