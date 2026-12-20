@@ -89,5 +89,24 @@ class Carry(unittest.TestCase):
         self.assertEqual(t.carried, {"잡코리아": 1})
 
 
+
+    def test_single_call_source_failure_is_carried(self):
+        """한화처럼 요청이 한 번뿐인 곳은 한 번 실패로도 0건 → 지난 목록 유지"""
+        prev = {"today": "2026-12-19", "jobs": [
+            {"key": "한화:7", "title": "레이더 SW", "company": "한화시스템", "url": "h7", "source": "한화",
+             "end": "", "groups": ["방산"], "roles": [], "alt": [{"source": "사람인", "url": "s"}]}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "jobs.json"
+            p.write_text(json.dumps(prev, ensure_ascii=False), encoding="utf-8")
+            t = main.Tally()
+            t.bad("한화", "목록", requests.ConnectTimeout("x"))
+            with mock.patch.object(main, "APP_DATA", p), mock.patch.object(main, "SEEN", Path(d) / "seen.json"):
+                out = main.carry_over([], t, TODAY)
+                first = main.mark_new(out, TODAY)          # 예전엔 alt 에 key 가 없어 KeyError
+        self.assertEqual([j.key for j in out], ["한화:7"])
+        self.assertIn("한화:7", first)
+        self.assertIn("지난 목록 1건 유지", t.status({})["한화"])
+
+
 if __name__ == "__main__":
     unittest.main()

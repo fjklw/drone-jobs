@@ -29,7 +29,7 @@ def row(j: Job, first: str, today: str, guide: str = "") -> dict:
         "groups": j.groups,
         "roles": j.roles,
         "matchedBy": j.matched_by,
-        "alt": [{"source": a["source"], "url": a["url"]} for a in j.alt],
+        "alt": [{"source": a["source"], "url": a["url"], **({"key": a["key"]} if a.get("key") else {})} for a in j.alt],
         "guide": guide,               # 회사 지원 요령 이름 (docs/guide.json companies[].name, "" = 없음)
     }
 

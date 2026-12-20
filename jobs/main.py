@@ -89,6 +89,8 @@ class Tally:
             elif src in self.fail:
                 f = self.fail[src]
                 s += f" · 실패 {len(f)}: {', '.join(f[:3])}{' …' if len(f) > 3 else ''}"
+                if self.carried.get(src):
+                    s += f" · 지난 목록 {self.carried[src]}건 유지"
             out[src] = s
         return out
 
@@ -144,7 +146,9 @@ def collect(cfg: cfgmod.Config, today: date, tally: Tally) -> list[tuple[Job, bo
 
 def carry_over(jobs: list[Job], tally: Tally, today: date) -> list[Job]:
     """접속이 안 된 수집처의 공고는 지난 목록(docs/jobs.json)에서 이어 받는다 — 하루 막혔다고 목록에서 사라지지 않도록."""
-    if not tally.down:
+    # 연달아 접속 실패로 건너뛴 곳 + 요청이 한 번뿐인 회사 사이트처럼 전부 실패해 0건인 곳
+    down = tally.down | {s for s in tally.fail if tally.n.get(s, 0) == 0}
+    if not down:
         return jobs
     try:
         data = json.loads(APP_DATA.read_text(encoding="utf-8"))
@@ -156,7 +160,7 @@ def carry_over(jobs: list[Job], tally: Tally, today: date) -> list[Job]:
     have = {j.key for j in jobs} | {a.get("key", "") for j in jobs for a in j.alt}
     by_name = {(norm_company(j.company), norm_title(j.title)): j for j in jobs}
     for r in prev:
-        if r["source"] not in tally.down or r["key"] in have or (r.get("end") and r["end"] < t):
+        if r["source"] not in down or r["key"] in have or (r.get("end") and r["end"] < t):
             continue
         last = r.get("lastSeen") or prev_day
         if last < oldest:
@@ -237,7 +241,7 @@ def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
     first: dict[str, str] = {}
     listed: set[str] = set()
     for j in jobs:
-        keys = [j.key] + [a["key"] for a in j.alt]
+        keys = [j.key] + [a["key"] for a in j.alt if a.get("key")]   # 지난 목록에서 이어 받은 링크는 key 가 없을 수 있음
         listed.update(keys)
         known = [seen[k] for k in keys if k in seen]
         # 첫 실행에서 본 것은 '어제 이전부터 있던 것'으로 기록 → 같은 날 다시 돌려도 신규로 잡히지 않음
