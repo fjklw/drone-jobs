@@ -16,7 +16,7 @@ data class JobsFile(
 )
 
 @Serializable
-data class Alt(val source: String = "", val url: String = "")
+data class Alt(val source: String = "", val url: String = "", val key: String = "")
 
 @Serializable
 data class Job(

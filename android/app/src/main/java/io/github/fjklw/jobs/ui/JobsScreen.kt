@@ -88,7 +88,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         val j = data.all[key] ?: prefs.starred[key]?.toJob(key)
         if (j != null) {
             BackHandler { vm.openDetail(null) }
-            DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, onStar = { star(j) }, onBack = { vm.openDetail(null) })
+            DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, vm::posting, onStar = { star(j) }, onBack = { vm.openDetail(null) })
             return
         }
     }

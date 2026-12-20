@@ -8,6 +8,8 @@ import io.github.fjklw.jobs.JobsApp
 import io.github.fjklw.jobs.data.Advice
 import io.github.fjklw.jobs.data.GuideFile
 import io.github.fjklw.jobs.data.Job
+import io.github.fjklw.jobs.logic.Posting
+import io.github.fjklw.jobs.logic.extractTarget
 import io.github.fjklw.jobs.data.JobsFile
 import io.github.fjklw.jobs.data.UpdateCache
 import io.github.fjklw.jobs.data.UpdateChecker
@@ -127,6 +129,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setView(v: View) = _ui.update { it.copy(view = v) }
     fun showSettings(show: Boolean) = _ui.update { it.copy(settings = show) }
     fun openDetail(key: String?) = _ui.update { it.copy(detail = key) }
+
+    /** 상세 화면의 '공고 요점': 폰이 본문을 받아 뽑는다. 앱이 읽지 않는 사이트면 null, 실패하면 예외 */
+    suspend fun posting(j: Job): Posting? {
+        val (src, id) = j.extractTarget() ?: return null
+        return c.posting.fetch(src, id)
+    }
     fun showGuide(show: Boolean) = _ui.update { it.copy(guide = show) }
     fun setFilter(f: Filter) = _ui.update {
         // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)

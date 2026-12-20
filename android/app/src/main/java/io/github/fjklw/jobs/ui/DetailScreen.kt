@@ -1,5 +1,12 @@
 package io.github.fjklw.jobs.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,6 +27,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,7 +39,8 @@ import androidx.compose.ui.unit.sp
 import io.github.fjklw.jobs.data.Advice
 import io.github.fjklw.jobs.data.GuideFile
 import io.github.fjklw.jobs.data.Job
-import io.github.fjklw.jobs.logic.canAnalyze
+import io.github.fjklw.jobs.logic.Posting
+import io.github.fjklw.jobs.logic.claudePrompt
 import io.github.fjklw.jobs.logic.md
 import io.github.fjklw.jobs.ui.theme.X
 
@@ -38,9 +49,19 @@ import io.github.fjklw.jobs.ui.theme.X
 @Composable
 fun DetailScreen(
     j: Job, today: String, starred: Boolean, advice: Advice?, guide: GuideFile?,
+    loadPosting: suspend (Job) -> Posting?,
     onStar: () -> Unit, onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
+    val posting by produceState<PostingState>(PostingState.Loading, j.key) {
+        value = try {
+            loadPosting(j)?.let { PostingState.Done(it) } ?: PostingState.NotSupported
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            PostingState.Failed
+        }
+    }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("지원 준비", fontWeight = FontWeight.Bold) },
@@ -76,7 +97,15 @@ fun DetailScreen(
             }
 
             Text("이 공고 준비 포인트", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-            AdviceCard(j, advice)
+            if (advice != null) AdviceCard(advice)
+            PostingCard(posting)
+            OutlinedButton(
+                onClick = { askClaude(ctx, claudePrompt(j, (posting as? PostingState.Done)?.p)) },
+                enabled = posting != PostingState.Loading,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) { Text("Claude에게 맞춤 준비 물어보기") }
+            Text("공고 요점과 '경력 이직 기준 스펙·포트폴리오·면접 정리' 질문을 Claude 앱으로 넘깁니다(클립보드에도 복사). 이어서 내 경력을 적으면 비교해 줍니다.",
+                fontSize = 12.sp, color = X.c.muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
 
             Text("지원 요령", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
             if (guide == null) {
@@ -97,11 +126,51 @@ fun DetailScreen(
     }
 }
 
+private sealed interface PostingState {
+    data object Loading : PostingState
+    data object NotSupported : PostingState
+    data object Failed : PostingState
+    data class Done(val p: Posting) : PostingState
+}
+
+/** 공고 본문에서 뽑은 주요업무·자격·우대·전형 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AdviceCard(j: Job, a: Advice?) {
+private fun PostingCard(s: PostingState) {
+    when (s) {
+        PostingState.Loading -> Note("공고 본문을 읽는 중…")
+        PostingState.NotSupported -> Note("이 사이트(잡코리아·회사 채용 사이트) 공고는 앱이 본문을 읽지 않습니다. 원문에서 자격요건·우대사항을 확인하고, 아래 요령과 'Claude에게 물어보기'를 쓰세요.")
+        PostingState.Failed -> Note("공고 본문을 불러오지 못했습니다. 인터넷 연결을 확인하거나 원문을 여세요.")
+        is PostingState.Done -> if (s.p.empty) {
+            Note("본문에서 자격요건 같은 항목을 찾지 못했습니다(이미지로 된 공고이거나 형식이 다름). 원문을 확인하세요.")
+        } else Fold("공고 요점", "공고 본문에서 자동으로 뽑음 · 원문이 우선", startOpen = true) {
+            s.p.sections.forEach { ListBlock(it.title, it.lines) }
+            if (s.p.terms.isNotEmpty()) {
+                Text("공고에 나온 기술·규격", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    s.p.terms.forEach { Tag(it) }
+                }
+            }
+        }
+    }
+}
+
+/** 질문을 클립보드에 복사하고 Claude 앱(없으면 claude.ai)으로 넘긴다 */
+private fun askClaude(ctx: Context, prompt: String) {
+    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .setPrimaryClip(ClipData.newPlainText("Claude 질문", prompt))
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, prompt).setPackage("com.anthropic.claude")
+    try {
+        ctx.startActivity(send)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(ctx, "Claude 앱이 없어 웹으로 엽니다. 질문은 복사돼 있어요.", Toast.LENGTH_LONG).show()
+        openUrl(ctx, "https://claude.ai/new?q=" + Uri.encode(prompt.take(1500)))
+    }
+}
+
+@Composable
+private fun AdviceCard(a: Advice) {
     when {
-        a == null && !j.canAnalyze() -> Note("이 공고가 올라온 사이트는 본문 자동 수집을 허용하지 않아 AI 분석을 하지 않습니다. 원문의 자격요건을 보면서 아래 요령을 참고하세요.")
-        a == null -> Note("아직 분석 전입니다. 매일 아침 수집할 때 새 공고부터 차례로 분석합니다.")
         a.note.isNotEmpty() -> Note(a.note)
         else -> Fold("AI 요약", "공고 본문 기준 · ${a.date}", startOpen = true) {
             if (a.summary.isNotEmpty()) Text(a.summary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)

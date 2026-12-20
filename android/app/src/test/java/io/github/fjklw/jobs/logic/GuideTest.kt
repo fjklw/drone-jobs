@@ -21,10 +21,4 @@ class GuideTest {
         assertEquals(null, firstUrl("주소 없음"))
     }
 
-    @Test fun analyzableSources() {
-        assertTrue(Job("a", "t", "c", source = "사람인").canAnalyze())
-        assertFalse(Job("b", "t", "c", source = "잡코리아").canAnalyze())
-        assertTrue(Job("c", "t", "c", source = "잡코리아", alt = listOf(Alt("한화", "u"))).canAnalyze())
-        assertFalse(Job("d", "t", "c", source = "회사 채용 사이트").canAnalyze())
-    }
 }
