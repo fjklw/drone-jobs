@@ -111,7 +111,7 @@ fun DetailScreen(
             if (guide == null) {
                 Text("요령집을 아직 받지 못했습니다. 인터넷에 연결되면 받아 옵니다.", fontSize = 13.sp, color = X.c.muted)
             } else {
-                guide.company(j.guide)?.let { c ->
+                guide.companyFor(j)?.let { c ->
                     Fold("${c.name} 전형·인재상", if (c.checked.isNotEmpty()) "확인 ${c.checked} · 공고마다 다를 수 있음" else "", startOpen = true) {
                         MdText(c.text)
                     }

@@ -17,7 +17,9 @@ val EXTRACT_SOURCES = setOf("사람인", "한화", "잡알리오")
 
 /** 요점을 뽑을 (수집처, 공고 번호). 대표 수집처가 안 되면 같은 공고의 다른 수집처에서 */
 fun Job.extractTarget(): Pair<String, String>? {
-    if (source in EXTRACT_SOURCES) return source to key.substringAfter(':')
+    // ★ 사본(목록에서 사라진 공고)은 source 가 비어 있어 key 앞부분("사람인:123")으로 판단
+    val src = source.ifEmpty { key.substringBefore(':', "") }
+    if (src in EXTRACT_SOURCES) return src to key.substringAfter(':')
     for (a in alt) {
         if (a.source in EXTRACT_SOURCES && a.key.contains(':')) return a.source to a.key.substringAfter(':')
     }

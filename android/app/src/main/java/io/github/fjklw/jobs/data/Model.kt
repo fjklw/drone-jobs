@@ -51,6 +51,11 @@ data class GuideFile(
     val companies: List<CompanyGuide> = emptyList(),
 ) {
     fun company(name: String): CompanyGuide? = companies.firstOrNull { it.name == name }
+
+    /** 수집기가 붙인 guide 이름으로 찾고, 없으면(★ 사본 등) 회사 이름이 별칭과 정확히 같은지로 찾는다 */
+    fun companyFor(j: Job): CompanyGuide? = company(j.guide) ?: normCompany(j.company).let { c ->
+        if (c.isEmpty()) null else companies.firstOrNull { g -> g.names.any { normCompany(it) == c } }
+    }
 }
 
 @Serializable
@@ -78,6 +83,10 @@ data class Advice(
     val model: String = "",
     val date: String = "",
 )
+
+/** 회사 이름 비교용: (주)·주식회사·공백 제거, 소문자 (jobs/config.py norm_company 의 간단판) */
+fun normCompany(s: String): String =
+    s.replace(Regex("""\(주\)|㈜|주식회사|\(유\)|\(재\)|재단법인|사단법인|\s+"""), "").lowercase()
 
 /** ☆ 할 때 저장해 두는 사본 — 나중에 목록에서 사라져도 ★ 화면·마감 알림에 쓰임 (docs/app.js snap() 과 같음) */
 @Serializable

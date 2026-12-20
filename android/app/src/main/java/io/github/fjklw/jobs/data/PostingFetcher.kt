@@ -13,13 +13,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 상세 화면을 열 때 공고 본문을 폰이 직접 받아 요점만 뽑는다. 결과는 메모리에만 두고 저장하지 않는다.
  * 사용자가 공고를 여는 것과 같은 1회 요청이라 수집 서버를 거치지 않는다.
  */
 class PostingFetcher {
-    private val memo = HashMap<String, Posting>()
+    private val memo = ConcurrentHashMap<String, Posting>()
 
     suspend fun fetch(source: String, id: String): Posting = withContext(Dispatchers.IO) {
         val k = "$source:$id"
@@ -33,7 +34,7 @@ class PostingFetcher {
             "한화" -> hanwha(id)
             else -> throw IOException("지원하지 않는 사이트")
         }
-        parsePosting(text).also { synchronized(memo) { memo[k] = it } }
+        parsePosting(text).also { memo[k] = it }
     }
 
     private fun hanwha(id: String): String {

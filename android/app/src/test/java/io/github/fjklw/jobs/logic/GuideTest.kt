@@ -1,10 +1,10 @@
 package io.github.fjklw.jobs.logic
 
-import io.github.fjklw.jobs.data.Alt
+import io.github.fjklw.jobs.data.CompanyGuide
+import io.github.fjklw.jobs.data.GuideFile
 import io.github.fjklw.jobs.data.Job
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GuideTest {
@@ -21,4 +21,11 @@ class GuideTest {
         assertEquals(null, firstUrl("주소 없음"))
     }
 
+    @Test fun companyGuideFallsBackToName() {
+        val g = GuideFile(companies = listOf(CompanyGuide(name = "한화시스템", names = listOf("한화시스템", "Hanwha Systems"))))
+        assertEquals("한화시스템", g.companyFor(Job("x", "t", "c", guide = "한화시스템"))?.name)
+        assertEquals("한화시스템", g.companyFor(Job("사람인:1", "t", "한화시스템(주)"))?.name)   // ★ 사본
+        assertNull(g.companyFor(Job("사람인:2", "t", "한화시스템즈코리아")))
+        assertNull(g.companyFor(Job("사람인:3", "t", "")))
+    }
 }

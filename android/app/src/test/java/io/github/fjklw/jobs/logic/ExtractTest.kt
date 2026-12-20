@@ -79,6 +79,8 @@ class ExtractTest {
         assertEquals("한화" to "77", Job("잡코리아:1", "t", "c", source = "잡코리아",
             alt = listOf(Alt("한화", "u", "한화:77"))).extractTarget())
         assertNull(Job("잡코리아:1", "t", "c", source = "잡코리아", alt = listOf(Alt("사람인", "u"))).extractTarget())
+        assertEquals("사람인" to "9", Job("사람인:9", "t", "c").extractTarget())        // ★ 사본: source 없음
+        assertNull(Job("잡코리아:9", "t", "c").extractTarget())
     }
 
     @Test fun promptIncludesSections() {
