@@ -60,6 +60,12 @@ PC에서는 `setup.bat` 한 번 → `run.bat` 으로 엑셀(`output/채용공고
   - 비용 추정(공고 1건 입력 약 3천·출력 약 1.5천 토큰): Opus 5.5 약 $0.04/건, Haiku 5.5 약 $0.001/건. 실제 토큰·비용은 Actions 로그의 'AI 분석' 줄에 나온다.
 
 ## 안드로이드 앱
+**v0.3.0 부터 박람회 일정과 합친 "일정달력"** 입니다. 위쪽 탭으로 `박람회 | 채용` 을 나눕니다. 앱 ID·서명키가 그대로라 기존 채용 앱에서 업데이트되고 ☆·알림 조건도 남습니다.
+- 채용 탭: 마감일 캘린더가 기본 화면. 처음에는 관심 기업(`검색설정.txt` 의 기업·기관) 공고만 보이고 `전체` 로 바꾸면 기억함. 알림 조건에는 영향 없음
+- 박람회 탭: `박람회일정` 앱의 코드를 `io.github.fjklw.expo` 패키지로 옮긴 것. 데이터는 `fjklw/exhibitation` 의 `docs/events.json`. 저장소(`expo_prefs`)·매일 확인 작업(`expo-daily-check`)은 채용과 따로
+- 예전 박람회 앱의 ☆·관심 분야는 옮겨지지 않음 → 새 앱에서 다시 표시하고, 알림이 두 번 오지 않게 옛 앱은 삭제
+- PC 바탕화면 달력은 `fjklw/schedule-calendar`
+
 - 개발: Android Studio 로 `android/` 열기. 명령줄은 `cd android` → `gradlew.bat testDebugUnitTest assembleDebug`
   (JAVA_HOME 이 없으면 `C:\Program Files\Android\Android Studio\jbr`)
 - 알림 판단: `logic/NotificationPlanner.kt` (= `jobs/notify.py` 의 앱 버전), 단위 테스트 `app/src/test/`

@@ -60,7 +60,7 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("설정", fontWeight = FontWeight.Bold) },
+            title = { Text("채용 설정", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = onBack) { Text("◀ 닫기") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -114,7 +114,7 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
                     Text("[디버그] 조건에 맞는 3건을 신규로 보고 확인")
                 }
             }
-            Note("알림이 늦거나 안 오면: 휴대폰 설정 → 애플리케이션 → 드론·방산 채용 → 배터리 → '제한 없음'으로 바꿔 주세요.")
+            Note("알림이 늦거나 안 오면: 휴대폰 설정 → 애플리케이션 → 일정달력 → 배터리 → '제한 없음'으로 바꿔 주세요.")
 
             Section("공고 데이터", "사람인·잡코리아·잡알리오(공공기관)·회사 채용 사이트에서 매일 오전 9시 무렵 수집")
             Line("마지막 갱신", data.file?.updated ?: "-")

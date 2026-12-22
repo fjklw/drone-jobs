@@ -44,6 +44,8 @@ class PrefsStore(private val context: Context) {
         val roles = stringSetPreferencesKey("alert.roles")
         val words = stringPreferencesKey("alert.words")
         val juniorOnly = booleanPreferencesKey("alert.junior")
+        val interestOnly = booleanPreferencesKey("view.interestOnly")
+        val tab = stringPreferencesKey("view.tab")
         val seen = stringPreferencesKey("seen")
         val seeded = booleanPreferencesKey("seeded")
         val sent = stringPreferencesKey("sent")
@@ -104,6 +106,12 @@ class PrefsStore(private val context: Context) {
             p[K.juniorOnly] = a.juniorOnly
         }
     }
+
+    /** 화면 선택: 관심 기업만 보기(기본 켜짐), 마지막 탭 */
+    suspend fun interestOnly(): Boolean = context.dataStore.data.first()[K.interestOnly] ?: true
+    suspend fun setInterestOnly(on: Boolean) { context.dataStore.edit { it[K.interestOnly] = on } }
+    suspend fun tab(): String = context.dataStore.data.first()[K.tab] ?: ""
+    suspend fun setTab(name: String) { context.dataStore.edit { it[K.tab] = name } }
 
     suspend fun setNotifAsked() {
         context.dataStore.edit { it[K.notifAsked] = true }

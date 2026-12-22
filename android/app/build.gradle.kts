@@ -32,6 +32,9 @@ android {
         // 데이터: 공개 저장소의 docs/jobs.json (raw 먼저, 안 되면 GitHub Pages). 저장소 이름은 맨 위 REPO
         buildConfigField("String", "DATA_URL", "\"https://raw.githubusercontent.com/$REPO/main/docs/jobs.json\"")
         buildConfigField("String", "DATA_URL_FALLBACK", "\"https://${REPO.substringBefore('/')}.github.io/${REPO.substringAfter('/')}/jobs.json\"")
+        // 박람회 탭 데이터 (수집은 fjklw/exhibitation 저장소가 한다)
+        buildConfigField("String", "EXPO_DATA_URL", "\"https://raw.githubusercontent.com/fjklw/exhibitation/main/docs/events.json\"")
+        buildConfigField("String", "EXPO_DATA_URL_FALLBACK", "\"https://fjklw.github.io/exhibitation/events.json\"")
         buildConfigField("String", "RELEASES_API", "\"https://api.github.com/repos/$REPO/releases/latest\"")
     }
 

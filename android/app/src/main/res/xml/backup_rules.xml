@@ -2,4 +2,5 @@
 <!-- ☆·관심 분야(datastore)는 백업, 일정 캐시는 제외 -->
 <full-backup-content>
     <exclude domain="file" path="events.json" />
+    <exclude domain="file" path="jobs.json" />
 </full-backup-content>

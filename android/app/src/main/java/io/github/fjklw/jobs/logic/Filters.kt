@@ -32,17 +32,23 @@ data class Filter(
     val roles: Set<String> = emptySet(),
     val newOnly: Boolean = false,
     val juniorOnly: Boolean = false,
+    val interestOnly: Boolean = false,   // 관심 기업 공고만. 화면 위 칩으로 따로 고르므로 active 에는 넣지 않는다
 ) {
     val active get() = query.isNotBlank() || groups.isNotEmpty() || roles.isNotEmpty() || newOnly || juniorOnly
 }
 
-fun List<Job>.applyFilter(f: Filter): List<Job> {
+/** 검색설정.txt 에 적어 둔 기업·기관의 공고 (검색어로만 걸린 공고는 아님) */
+fun Job.isInterest() = matchedBy == "기업" || matchedBy == "기관"
+
+/** @param starred ☆ 한 공고는 '관심 기업만'에서도 숨기지 않는다 */
+fun List<Job>.applyFilter(f: Filter, starred: Set<String> = emptySet()): List<Job> {
     val q = f.query.trim().lowercase()
     return filter { j ->
         (f.groups.isEmpty() || j.groups.any { it in f.groups }) &&
             (f.roles.isEmpty() || j.roles.any { it in f.roles }) &&
             (!f.newOnly || j.isNew) &&
             (!f.juniorOnly || j.isJunior()) &&
+            (!f.interestOnly || j.isInterest() || j.key in starred) &&
             (q.isEmpty() || "${j.title} ${j.company} ${j.location} ${j.career} ${j.empType} ${j.groups.joinToString(" ")} ${j.roles.joinToString(" ")}"
                 .lowercase().contains(q))
     }
@@ -53,3 +59,11 @@ fun List<Job>.latestFirst(): List<Job> = sortedWith(compareByDescending<Job> { i
 
 /** 마감순: 마감일 가까운 순, 상시는 맨 뒤 */
 fun List<Job>.deadlineFirst(): List<Job> = sortedWith(compareBy<Job> { it.end.ifEmpty { "9999" } }.thenBy { it.company })
+
+/** 달력용: 마감일 → 공고. 하루 안에서는 ☆ → 신규 → 회사 이름 순 */
+fun List<Job>.byDeadline(starred: Set<String>): Map<String, List<Job>> = filter { it.end.isNotEmpty() }
+    .sortedWith(compareByDescending<Job> { it.key in starred }.thenByDescending { it.isNew }.thenBy { shortCompany(it.company) })
+    .groupBy { it.end }
+
+/** 좁은 달력 칸에 쓰는 회사 이름 */
+fun shortCompany(s: String): String = s.replace(Regex("""\(주\)|㈜|주식회사"""), "").trim()

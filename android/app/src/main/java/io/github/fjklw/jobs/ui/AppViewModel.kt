@@ -27,9 +27,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
+
+/** 앱 위쪽 탭 */
+enum class Tab(val label: String) { EXPO("박람회"), JOBS("채용") }
 
 enum class View(val label: String, val icon: String) {
-    LATEST("최신순", "☰"), DEADLINE("마감순", "⏳"), GROUP("분야별", "🏷"), STAR("관심", "★")
+    CAL("캘린더", "📅"), LATEST("최신순", "☰"), DEADLINE("마감순", "⏳"), GROUP("분야별", "🏷"), STAR("관심", "★")
 }
 
 data class DataState(
@@ -42,8 +46,10 @@ data class DataState(
 )
 
 data class UiState(
-    val view: View = View.LATEST,
-    val filter: Filter = Filter(),
+    val view: View = View.CAL,
+    val filter: Filter = Filter(interestOnly = true),
+    val month: YearMonth = YearMonth.now(),
+    val selected: LocalDate = LocalDate.now(),
     val settings: Boolean = false,
     val detail: String? = null,     // 열어 본 공고 key (상세 화면)
     val guide: Boolean = false,     // 요령집 화면
@@ -71,7 +77,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .map { u -> u.takeIf { it.tag.isNotEmpty() && UpdateChecker.isNewer(it.tag, BuildConfig.VERSION_NAME) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** 저장된 탭을 읽기 전에는 null (다른 탭이 잠깐 비치지 않게) */
+    private val _tab = MutableStateFlow<Tab?>(null)
+    val tab: StateFlow<Tab?> = _tab.asStateFlow()
+    private var fromNotice = false     // 알림으로 열었으면 저장된 '관심 기업만'을 덮어쓰지 않는다
+
     init {
+        viewModelScope.launch {
+            val on = c.prefs.interestOnly()
+            if (!fromNotice) _ui.update { it.copy(filter = it.filter.copy(interestOnly = on)) }
+            val saved = Tab.entries.firstOrNull { it.name == c.prefs.tab() } ?: Tab.JOBS
+            _tab.compareAndSet(null, saved)
+        }
         viewModelScope.launch {
             c.jobs.cached()?.let { setFile(it) }
             c.guide.guide(network = false)?.let { _guide.value = it }
@@ -136,13 +153,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return c.posting.fetch(src, id)
     }
     fun showGuide(show: Boolean) = _ui.update { it.copy(guide = show) }
-    fun setFilter(f: Filter) = _ui.update {
-        // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)
-        it.copy(filter = f, view = if (it.view == View.STAR && f.query != it.filter.query) View.LATEST else it.view)
+    fun setFilter(f: Filter) {
+        if (f.interestOnly != _ui.value.filter.interestOnly) viewModelScope.launch { c.prefs.setInterestOnly(f.interestOnly) }
+        _ui.update {
+            // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)
+            it.copy(filter = f, view = if (it.view == View.STAR && f.query != it.filter.query) View.LATEST else it.view)
+        }
     }
+    fun setTab(t: Tab) {
+        _tab.value = t
+        viewModelScope.launch { c.prefs.setTab(t.name) }
+    }
+    fun shiftMonth(n: Int) = _ui.update {
+        val m = if (n == 0) YearMonth.now() else it.month.plusMonths(n.toLong())
+        it.copy(month = m, selected = if (m == YearMonth.now()) LocalDate.now() else m.atDay(1))
+    }
+    fun select(d: LocalDate) = _ui.update { it.copy(selected = d) }
 
     /** 알림을 눌러 들어온 경우 */
     fun openFrom(target: String?) {
+        if (target == null) return
+        _tab.value = if (target.startsWith("expo-")) Tab.EXPO else Tab.JOBS
+        if (target == "new") fromNotice = true
         when (target) {
             "star" -> _ui.update { it.copy(view = View.STAR, settings = false, detail = null, guide = false) }
             // 폰이 며칠 꺼져 있었으면 알림에 서버의 '오늘 신규'가 아닌 공고도 섞이므로 필터 없이 최신순으로

@@ -4,3 +4,7 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers @kotlinx.serialization.Serializable class io.github.fjklw.expo.** {
+    *** Companion;
+    kotlinx.serialization.KSerializer serializer(...);
+}

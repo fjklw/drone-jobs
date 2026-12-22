@@ -52,6 +52,7 @@ import io.github.fjklw.jobs.data.Job
 import io.github.fjklw.jobs.logic.Filter
 import io.github.fjklw.jobs.logic.applyFilter
 import io.github.fjklw.jobs.logic.daysLeft
+import io.github.fjklw.jobs.logic.isInterest
 import io.github.fjklw.jobs.ui.theme.X
 import io.github.fjklw.jobs.work.Notifier
 
@@ -62,7 +63,6 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val update by vm.update.collectAsStateWithLifecycle()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var notifOk by remember { mutableStateOf(Notifier.canPost(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notifOk = Notifier.canPost(ctx) }
@@ -99,7 +99,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
     }
 
     val env = CardEnv(vm.today, prefs.starred, data.all, star) { j: Job -> vm.openDetail(j.key) }
-    val rows = remember(data.live, ui.filter) { data.live.applyFilter(ui.filter) }
+    val rows = remember(data.live, ui.filter, prefs.starred.keys) { data.live.applyFilter(ui.filter, prefs.starred.keys) }
     val openGroups = remember { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     LaunchedEffect(ui.view) { listState.scrollToItem(0) }
@@ -113,7 +113,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
                         data.file?.let {
                             val nw = data.live.count { j -> j.isNew }
                             val soon = data.live.count { j -> (j.daysLeft(vm.today) ?: 99) <= 7 }
-                            Text("갱신 ${it.updated} · 전체 ${data.live.size} · 신규 $nw · 7일 안 마감 $soon",
+                            Text("갱신 ${it.updated} · 신규 $nw · 7일 안 마감 $soon",
                                 fontSize = 12.sp, color = X.c.muted)
                         }
                     }
@@ -142,11 +142,9 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            if (ui.view != View.STAR) InterestRow(ui.filter, data, vm::setFilter)
             if (showFilters && ui.view != View.STAR) FilterPanel(ui.filter, data, vm::setFilter)
 
-            update?.let { u ->
-                Banner("새 버전 ${u.tag} 이 있습니다.", "받기", { openUrl(ctx, u.apkUrl.ifEmpty { u.pageUrl }) })
-            }
             if (!notifOk) {
                 Banner("알림이 꺼져 있어 새 공고·마감 알림이 오지 않습니다.", "켜기", {
                     ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -155,7 +153,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
             }
             data.error?.let { Banner(it, "다시 시도", vm::refresh, warn = true) }
             if (!showFilters && ui.filter.active && ui.view != View.STAR) {
-                Banner("필터 적용 중 · ${rows.size}건", "해제", { vm.setFilter(Filter()) })
+                Banner("필터 적용 중 · ${rows.size}건", "해제", { vm.setFilter(Filter(interestOnly = ui.filter.interestOnly)) })
             }
 
             if (data.loading && data.file == null) {
@@ -168,6 +166,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
             PullToRefreshBox(isRefreshing = data.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
                     when (ui.view) {
+                        View.CAL -> jobCalendar(rows, env, ui.month, ui.selected, openGroups, vm::shiftMonth, vm::select)
                         View.LATEST -> latestView(rows, env)
                         View.DEADLINE -> deadlineView(rows, env)
                         View.GROUP -> {
@@ -183,6 +182,15 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
     }
 }
 
+/** 관심 기업 / 전체. 숨은 공고가 있다는 것을 늘 알 수 있게 두 건수를 함께 보인다 */
+@Composable
+private fun InterestRow(f: Filter, data: DataState, onChange: (Filter) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(f.interestOnly, { onChange(f.copy(interestOnly = true)) }, { Text("관심 기업 ${data.live.count { it.isInterest() }}") })
+        FilterChip(!f.interestOnly, { onChange(f.copy(interestOnly = false)) }, { Text("전체 ${data.live.size}") })
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterPanel(f: Filter, data: DataState, onChange: (Filter) -> Unit) {
@@ -195,7 +203,7 @@ private fun FilterPanel(f: Filter, data: DataState, onChange: (Filter) -> Unit) 
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(f.newOnly, { onChange(f.copy(newOnly = !f.newOnly)) }, { Text("신규만") })
             FilterChip(f.juniorOnly, { onChange(f.copy(juniorOnly = !f.juniorOnly)) }, { Text("신입 가능") })
-            if (f.active) FilterChip(false, { onChange(Filter()) }, { Text("모두 해제") })
+            if (f.active) FilterChip(false, { onChange(Filter(interestOnly = f.interestOnly)) }, { Text("모두 해제") })
         }
         val groupCnt = data.live.flatMap { it.groups }.groupingBy { it }.eachCount()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

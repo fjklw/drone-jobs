@@ -38,7 +38,7 @@ class CardEnv(
     val onOpen: (Job) -> Unit = {},
 )
 
-private fun LazyListScope.cards(rows: List<Job>, env: CardEnv, keyPrefix: String) {
+internal fun LazyListScope.cards(rows: List<Job>, env: CardEnv, keyPrefix: String) {
     items(rows, key = { "$keyPrefix|${it.key}" }) { j ->
         JobCard(j = j, today = env.today, starred = j.key in env.starred, gone = j.key !in env.all, onStar = { env.onStar(j) }, onOpen = { env.onOpen(j) })
     }
@@ -52,7 +52,7 @@ fun LazyListScope.empty(text: String) {
 }
 
 @Composable
-private fun SectionHeader(title: String, sub: String, modifier: Modifier = Modifier) {
+internal fun SectionHeader(title: String, sub: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
         .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
