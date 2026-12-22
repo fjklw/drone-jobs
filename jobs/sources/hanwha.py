@@ -111,6 +111,8 @@ def detail(job_id: str) -> str:
     for u in d.get("unitDt") or []:
         parts.append(f"[모집 단위] {u.get('ruNm') or ''} / 근무지 {u.get('ruWorkpl') or ''}")
         parts.append(_plain(u.get("ruDtlJob") or ""))
+    if d.get("rtMdeCont"):                    # 공고 본문 (이미지뿐이면 빈 글자)
+        parts.append(_plain(d["rtMdeCont"]))
     if d.get("rtExmProc"):
         parts.append("[전형 절차]\n" + _plain(d["rtExmProc"]))
     if d.get("rtEct"):

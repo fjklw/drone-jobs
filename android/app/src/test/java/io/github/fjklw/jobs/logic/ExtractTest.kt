@@ -58,6 +58,21 @@ class ExtractTest {
         assertEquals(listOf("서류 → 면접"), s["전형 절차"])
     }
 
+    @Test fun tableLayoutIsUnrolledByColumn() {
+        val html = "<table><tr><th><b>모집부문</b></th><th>주요 업무 (이런 업무를 수행합니다)</th><th>자격요건</th><th>우대사항</th></tr>" +
+            "<tr><td>마케팅</td><td>- 해외 전시 지원<br>- 보도자료 작성</td><td>- 경력 3년 이상</td><td>- 영어 능통</td></tr></table>" +
+            "<p>전형절차</p><p>서류 → 면접</p>"
+        val s = extractSections(htmlToText(html)).associate { it.title to it.lines }
+        assertEquals(listOf("해외 전시 지원", "보도자료 작성"), s["주요 업무"])
+        assertEquals(listOf("경력 3년 이상"), s["자격 요건"])
+        assertEquals(listOf("영어 능통"), s["우대 사항"])
+        assertEquals(listOf("서류 → 면접"), s["전형 절차"])
+    }
+
+    @Test fun ordinaryTableIsKept() {
+        assertEquals("근무지\n서울", htmlToText("<table><tr><td>근무지</td></tr><tr><td>서울</td></tr></table>"))
+    }
+
     @Test fun longLineIsNotHeading() {
         val s = extractSections("우대사항이 많은 회사입니다 정말로 많아요 많아요\n- 이건 아무 섹션도 아님")
         assertTrue(s.isEmpty())

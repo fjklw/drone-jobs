@@ -30,8 +30,35 @@ private val TAG_BREAK = Regex("""(?i)<br\s*/?>|</(p|div|li|tr|h[1-6]|dt|dd|table
 private val TAG = Regex("""<[^>]+>""")
 private val DROP = Regex("""(?is)<(script|style|head|nav|header|footer)[^>]*>.*?</\1>""")
 
+private val INNER_TABLE = Regex("""(?is)<table[^>]*>((?:(?!<table).)*?)</table>""")
+private val ROW = Regex("""(?is)<tr[^>]*>(.*?)</tr>""")
+private val CELL = Regex("""(?is)<t[hd][^>]*>(.*?)</t[hd]>""")
+
+/**
+ * 표로 된 공고(머리 줄: 모집부문 | 주요 업무 | 자격요건 | 우대사항)를 열마다 '제목 줄 + 내용'으로 풀어 쓴다.
+ * 머리 줄에 섹션 제목이 두 개 이상 있는 가장 안쪽 표만 바꾼다.
+ */
+private fun unrollTables(html: String): String = INNER_TABLE.replace(html) { m ->
+    val rows = ROW.findAll(m.groupValues[1]).map { r -> CELL.findAll(r.groupValues[1]).map { it.groupValues[1] }.toList() }
+        .filter { it.isNotEmpty() }.toList()
+    val headIdx = rows.indexOfFirst { cells -> cells.count { headOf(plain(it)).name != null } >= 2 }
+    if (headIdx < 0) return@replace m.value
+    val head = rows[headIdx]
+    buildString {
+        append("<div>")
+        head.forEachIndexed { c, h ->
+            append("<p>").append(plain(h)).append("</p>")
+            rows.drop(headIdx + 1).forEach { r -> r.getOrNull(c)?.let { append("<div>").append(it).append("</div>") } }
+        }
+        append("</div>")
+    }
+}
+
+private fun plain(html: String) = TAG.replace(html, " ").replace("&nbsp;", " ").replace(Regex("""\s+"""), " ").trim()
+
 fun htmlToText(html: String): String {
     var t = DROP.replace(html, " ")
+    t = unrollTables(t)
     t = TAG_BREAK.replace(t, "\n")
     t = TAG.replace(t, " ")
     t = t.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
@@ -60,7 +87,8 @@ private data class Head(val name: String?, val stop: Boolean, val rest: String =
 private fun headOf(line: String): Head {
     val colon = line.indexOfAny(charArrayOf(':', '：'))
     val (left, rest) = if (colon in 1..14) line.substring(0, colon) to line.substring(colon + 1).trim() else line to ""
-    val t = DECOR.replace(left, "").trim()
+    // "주요 업무 (이런 업무를 수행합니다)" 처럼 뒤에 붙은 설명은 떼고 본다
+    val t = DECOR.replace(left, "").trim().replace(Regex("""\s*[(（].*[)）]$"""), "").trim()
     if (t.isEmpty() || t.length > 16) return Head(null, false)       // 제목 줄은 짧다
     HEADS.firstOrNull { it.second.containsMatchIn(t) }?.let { return Head(it.first, false, rest) }
     val other = STOP.containsMatchIn(t)

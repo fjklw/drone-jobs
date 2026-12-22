@@ -258,10 +258,25 @@ def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
     return first
 
 
+def needs_retry(today: date) -> bool:
+    """오후 재시도용: 오늘 수집이 아직 없거나, 접속이 막혀 지난 목록으로 버틴 수집처가 있으면 True"""
+    try:
+        d = json.loads(APP_DATA.read_text(encoding="utf-8"))
+    except Exception:
+        return True
+    if not str(d.get("updated", "")).startswith(today.isoformat()):
+        return True
+    return any("접속 안 됨" in str(v) or "지난 목록" in str(v)
+               for k, v in (d.get("status") or {}).items() if k != "AI 분석")
+
+
 def main() -> int:
     setup_logging()
     OUT.mkdir(exist_ok=True)
     today = date.today()
+    if "--retry" in sys.argv and not needs_retry(today):
+        log.info("오늘 수집에서 막힌 수집처가 없어 다시 돌리지 않음")
+        return 0
     cfg = cfgmod.load(SETTINGS)
     log.info("수집 시작 %s", today)
 

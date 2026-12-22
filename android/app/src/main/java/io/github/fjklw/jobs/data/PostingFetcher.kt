@@ -48,6 +48,7 @@ class PostingFetcher {
                 appendLine("[모집 단위] ${s(o, "ruNm")}")
                 appendLine(htmlToText(s(o, "ruDtlJob")))
             }
+            htmlToText(s(item, "rtMdeCont")).takeIf { it.isNotBlank() }?.let { appendLine(it) }   // 본문 (이미지뿐이면 빈 글자)
             s(item, "rtExmProc").takeIf { it.isNotBlank() }?.let { appendLine("[전형 절차]"); appendLine(htmlToText(it)) }
         }
     }

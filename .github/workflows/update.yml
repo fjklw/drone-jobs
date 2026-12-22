@@ -5,6 +5,9 @@ on:
   schedule:
     # UTC 23:37 = 한국 08:37. 정각은 예약이 몰려 몇 시간씩 늦어지므로 어중간한 분에
     - cron: "37 23 * * *"
+    # 한국 14:17 재시도: 아침 수집에서 사이트가 막혀 지난 목록으로 버틴 곳이 있을 때만 다시 수집
+    # (Actions 서버 IP 에 따라 사람인·잡코리아 등이 날마다 번갈아 막힘. 새 실행은 다른 서버라 대개 뚫림)
+    - cron: "17 5 * * *"
   workflow_dispatch:          # Actions 탭에서 수동 실행
 
 permissions:
@@ -39,7 +42,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: 수집 + 알림
-        run: python -m jobs.main
+        run: python -m jobs.main ${{ github.event.schedule == '17 5 * * *' && '--retry' || '' }}
 
       - name: 결과 저장 (commit)
         run: |

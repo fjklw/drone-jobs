@@ -108,5 +108,25 @@ class Carry(unittest.TestCase):
         self.assertIn("지난 목록 1건 유지", t.status({})["한화"])
 
 
+class Retry(unittest.TestCase):
+    def check(self, data):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "jobs.json"
+            if data is not None:
+                p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with mock.patch.object(main, "APP_DATA", p):
+                return main.needs_retry(date(2026, 12, 22))
+
+    def test_needs_retry(self):
+        ok = {"사람인": "공고 300건 (검색 결과 2500건)", "AI 분석": "꺼짐 (ANTHROPIC_API_KEY 없음) · 분석된 공고 0건"}
+        self.assertFalse(self.check({"updated": "2026-12-22 08:40", "status": ok}))
+        self.assertTrue(self.check({"updated": "2026-12-21 08:40", "status": ok}))      # 오늘 아침 수집 없음
+        self.assertTrue(self.check(None))
+        down = dict(ok, 사람인="공고 279건 (검색 결과 0건) · 접속 안 됨 → 검색 74개 건너뜀, 지난 목록 232건 유지")
+        self.assertTrue(self.check({"updated": "2026-12-22 13:10", "status": down}))
+        fail = dict(ok, 한화="공고 20건 (검색 결과 0건) · 실패 1: 목록 · 지난 목록 20건 유지")
+        self.assertTrue(self.check({"updated": "2026-12-22 13:10", "status": fail}))
+
+
 if __name__ == "__main__":
     unittest.main()
