@@ -161,14 +161,28 @@ def workday(s: requests.Session, spec: str, company: str, today: date) -> list[t
     base = f"https://{tenant}.{dc}.myworkdayjobs.com"
     s.get(f"{base}/{site}", timeout=TIMEOUT)          # 쿠키 받기 (없으면 검색 요청이 거절될 때가 있음)
     seen: dict[str, tuple[Job, str]] = {}
-    for word in WORKDAY_WORDS:
-        for page in range(WORKDAY_PAGES):
-            time.sleep(1.0)
+
+    def search(word: str, page: int) -> dict:
+        # 요청이 몰리면 429(Too Many Requests) → 기다렸다가 다시 (GitHub Actions 서버에서 자주 생김)
+        for wait in (0, 10, 30, 60):
+            time.sleep(wait or 2.0)
             r = s.post(f"{base}/wday/cxs/{tenant}/{site}/jobs",
                        json={"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": word},
                        headers={"Accept": "application/json", "Content-Type": "application/json"}, timeout=TIMEOUT)
-            r.raise_for_status()
-            data = r.json()
+            if r.status_code != 429:
+                break
+        r.raise_for_status()
+        return r.json()
+
+    for word in WORKDAY_WORDS:
+        for page in range(WORKDAY_PAGES):
+            try:
+                data = search(word, page)
+            except requests.RequestException:
+                if not seen:          # 하나도 못 받았으면 실패로 (→ 지난 목록 이어 받기)
+                    raise
+                return list(seen.values())   # 일부라도 받았으면 그만큼만
+
             posts = data.get("jobPostings") or []
             for x in posts:
                 path = x.get("externalPath") or ""
