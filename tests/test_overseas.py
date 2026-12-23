@@ -1,4 +1,5 @@
 """해외 공고 규칙 (jobs/overseas.py · 해외설정.txt): 근무 국가, 국적·보안인가·비자 요건, 경력, 분류"""
+import dataclasses
 import json
 import tempfile
 import unittest
@@ -126,7 +127,8 @@ class Classify(unittest.TestCase):
         u.location = "Costa Mesa, California, United States"
         w = job("Assistant de direction (F/H)", "Airbus")
         w.id, w.location = "w", "Marseille, France"
-        out = overseas.tidy([(a, ""), (u, ""), (w, "")], CFG, TODAY)
+        cfg = dataclasses.replace(CFG, sites=CFG.sites + [("Airbus", "workday:ag/wd3/Airbus")])
+        out = overseas.tidy([(a, ""), (u, ""), (w, "")], cfg, TODAY)
         self.assertEqual([j.location for j in out], ["Seoul, Republic of Korea"])
         self.assertEqual(out[0].countries, ["한국"])
 

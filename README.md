@@ -24,8 +24,8 @@
 
 ## 해외 채용 — `해외설정.txt` (앱 '해외' 탭)
 해외 드론·방산·항공우주 회사의 **공식 채용 페이지**를 매일 읽어 `docs/jobs-global.json`을 만듭니다 (`python -m jobs.overseas`, 국내 수집 뒤 같은 Actions 에서 실행. 실패해도 국내 결과는 저장).
-- 대상(2026-12 기준 23곳): Anduril·Helsing·Epirus·CHAOS·Mach·Alpine Eagle·Saronic·Picogrid(방산), Skydio·Zipline·Wing·Neros·Auterion·DroneShield·Unusual Machines·BRINC·Wingcopter·Elroy Air(드론), Hermeus·Vertical Aerospace·REGENT·Rocket Lab·Airbus(항공우주)
-- 읽는 곳: Greenhouse·Lever·Ashby·Personio 공개 채용 API, Airbus 는 Workday 검색(드론·UAS·eVTOL 등 검색어로 찾은 것만). 해외는 사람인 같은 검색 사이트가 없어 **목록에 적은 회사만** 나옵니다
+- 대상(2026-12 기준 22곳): Anduril·Helsing·Epirus·CHAOS·Mach·Alpine Eagle·Saronic·Picogrid(방산), Skydio·Zipline·Wing·Neros·Auterion·DroneShield·Unusual Machines·BRINC·Wingcopter·Elroy Air(드론), Hermeus·Vertical Aerospace·REGENT·Rocket Lab(항공우주). Airbus(Workday)는 GitHub 서버에서 429로 막혀 꺼 둠
+- 읽는 곳: Greenhouse·Lever·Ashby·Personio 공개 채용 API (Workday 회사는 검색어로 찾은 것만 — 수집기는 있으나 Actions 서버에서 막히는 경우가 많음). 해외는 사람인 같은 검색 사이트가 없어 **목록에 적은 회사만** 나옵니다
 - 회사 추가: 채용 페이지 주소를 보고 `[채용 사이트]`에 `회사 이름 = greenhouse:XXX` 식으로 한 줄 + `[분야]`의 `기업:`에 같은 이름. 큰 회사는 `이름*` (제목·부서에 검색어가 있는 공고만. 단 미국 밖 지사 공고는 모두)
 - 공고마다 붙는 것: 근무 국가, **국적·보안인가 요건**(본문의 U.S. citizen/Person·security clearance·NV2·SC 등 문구를 찾아 `미국 국적·보안인가 필요` 식으로. `preferred`인 것은 뺌), 비자 후원 언급, 경력(제목의 Senior·Intern 등)
 - 앱 '해외' 탭: 기본은 **국적 요건 없음** 공고만, 나라 필터, 최신순부터(마감일이 없는 공고가 대부분이라 캘린더 없음). ☆·알림 조건은 국내 탭과 따로 저장. 새 공고 알림은 기본으로 요건 있는 공고를 뺌

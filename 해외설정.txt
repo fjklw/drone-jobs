@@ -38,7 +38,7 @@ Hermeus = lever:hermeus
 Vertical Aerospace = ashby:vertical-aerospace
 REGENT = ashby:regent
 Rocket Lab = greenhouse:rocketlab
-Airbus = workday:ag/wd3/Airbus
+# Airbus = workday:ag/wd3/Airbus    # 2026-12-24: GitHub Actions 서버에서는 429(요청 거부)만 나와 뺌. PC 에서 직접 돌리면 됨
 
 [분야: 방산]
 검색어: defense, defence, military, counter-uas, c-uas, counter-drone, missile, munition, weapon, interceptor, electronic warfare, radar, air defense, air defence, battlespace, strike, mission systems, c2, isr, loitering, hypersonic
@@ -50,7 +50,7 @@ Airbus = workday:ag/wd3/Airbus
 
 [분야: 항공우주]
 검색어: aerospace, aircraft, aviation, avionics, flight, airframe, aerodynamic, aerodynamics, propulsion, gnc, guidance, satellite, spacecraft, space, launch, rocket, evtol, airworthiness
-기업: Hermeus, Vertical Aerospace, REGENT, Rocket Lab*, Airbus*
+기업: Hermeus, Vertical Aerospace, REGENT, Rocket Lab*, Airbus*    # Airbus 는 위 [채용 사이트]에서 꺼 둠
 
 # 검색어를 찾기 전에 지우는 말 (다른 뜻으로 잘못 걸리는 경우)
 [무시]
