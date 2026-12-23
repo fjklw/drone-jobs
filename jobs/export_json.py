@@ -31,11 +31,16 @@ def row(j: Job, first: str, today: str, guide: str = "") -> dict:
         "matchedBy": j.matched_by,
         "alt": [{"source": a["source"], "url": a["url"], **({"key": a["key"]} if a.get("key") else {})} for a in j.alt],
         "guide": guide,               # 회사 지원 요령 이름 (docs/guide.json companies[].name, "" = 없음)
+        # 해외 공고만 값이 있음 (국내 jobs.json 에는 넣지 않음)
+        **({"countries": j.countries} if j.countries else {}),
+        **({"restrict": j.restrict} if j.restrict else {}),
+        **({"visa": j.visa} if j.visa else {}),
     }
 
 
 def write(jobs: list[Job], first: dict[str, str], status: dict[str, str], now: datetime,
-          path: Path, cfg: Config, guides: dict[str, str] | None = None) -> Path:
+          path: Path, cfg: Config, guides: dict[str, str] | None = None, compact: bool = False) -> Path:
+    """compact=True: 빈 값("", [], false)은 빼고 씀 (해외 목록처럼 건수가 많을 때 파일 크기를 줄임. 앱은 빠진 값을 기본값으로 읽음)"""
     guides = guides or {}
     today = now.date().isoformat()
     data = {
@@ -45,8 +50,16 @@ def write(jobs: list[Job], first: dict[str, str], status: dict[str, str], now: d
         "groups": cfg.group_names,
         "roles": cfg.role_names,
         "status": status,
-        "jobs": [row(j, first.get(j.key, ""), today, guides.get(j.key, "")) for j in jobs],
+        "jobs": [_compact(r) if compact else r
+                 for r in (row(j, first.get(j.key, ""), today, guides.get(j.key, "")) for j in jobs)],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return path
+
+
+_KEEP = {"key", "title", "company"}
+
+
+def _compact(r: dict) -> dict:
+    return {k: v for k, v in r.items() if k in _KEEP or v not in ("", [], False, None)}

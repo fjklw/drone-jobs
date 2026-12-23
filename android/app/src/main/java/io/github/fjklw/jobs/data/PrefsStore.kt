@@ -36,20 +36,28 @@ data class CheckState(
 /** 업데이트 확인 결과 캐시 */
 data class UpdateCache(val checkedAt: Long, val tag: String, val pageUrl: String, val apkUrl: String)
 
-class PrefsStore(private val context: Context) {
-    private object K {
-        val starred = stringPreferencesKey("starred")
-        val newOn = booleanPreferencesKey("alert.new")
-        val groups = stringSetPreferencesKey("alert.groups")
-        val roles = stringSetPreferencesKey("alert.roles")
-        val words = stringPreferencesKey("alert.words")
-        val juniorOnly = booleanPreferencesKey("alert.junior")
-        val interestOnly = booleanPreferencesKey("view.interestOnly")
+/**
+ * @param prefix 해외 탭은 "g." — ☆·알림 조건·본 공고 기록을 국내와 따로 저장 (같은 DataStore 파일 안에서 키 이름만 다름).
+ *               탭·알림 권한 물음·업데이트 확인은 앞에 붙이지 않고 함께 씀.
+ */
+class PrefsStore(private val context: Context, prefix: String = "") {
+    private val K = Keys(prefix)
+
+    private class Keys(p: String) {
+        val starred = stringPreferencesKey("${p}starred")
+        val newOn = booleanPreferencesKey("${p}alert.new")
+        val groups = stringSetPreferencesKey("${p}alert.groups")
+        val roles = stringSetPreferencesKey("${p}alert.roles")
+        val words = stringPreferencesKey("${p}alert.words")
+        val juniorOnly = booleanPreferencesKey("${p}alert.junior")
+        val openOnly = booleanPreferencesKey("${p}alert.openOnly")
+        val interestOnly = booleanPreferencesKey("${p}view.interestOnly")
+        val viewOpenOnly = booleanPreferencesKey("${p}view.openOnly")
         val tab = stringPreferencesKey("view.tab")
-        val seen = stringPreferencesKey("seen")
-        val seeded = booleanPreferencesKey("seeded")
-        val sent = stringPreferencesKey("sent")
-        val lastCheck = stringPreferencesKey("lastCheck")
+        val seen = stringPreferencesKey("${p}seen")
+        val seeded = booleanPreferencesKey("${p}seeded")
+        val sent = stringPreferencesKey("${p}sent")
+        val lastCheck = stringPreferencesKey("${p}lastCheck")
         val notifAsked = booleanPreferencesKey("notifAsked")
         val updCheckedAt = longPreferencesKey("upd.checkedAt")
         val updTag = stringPreferencesKey("upd.tag")
@@ -74,6 +82,7 @@ class PrefsStore(private val context: Context) {
             roles = this[K.roles] ?: emptySet(),
             words = this[K.words] ?: "",
             juniorOnly = this[K.juniorOnly] ?: false,
+            openOnly = this[K.openOnly] ?: true,
         ),
         lastCheck = this[K.lastCheck] ?: "",
         notifAsked = this[K.notifAsked] ?: false,
@@ -104,12 +113,16 @@ class PrefsStore(private val context: Context) {
             p[K.roles] = a.roles
             p[K.words] = a.words
             p[K.juniorOnly] = a.juniorOnly
+            p[K.openOnly] = a.openOnly
         }
     }
 
     /** 화면 선택: 관심 기업만 보기(기본 켜짐), 마지막 탭 */
     suspend fun interestOnly(): Boolean = context.dataStore.data.first()[K.interestOnly] ?: true
     suspend fun setInterestOnly(on: Boolean) { context.dataStore.edit { it[K.interestOnly] = on } }
+    /** 해외: 국적·보안인가 요건 있는 공고 숨기기 (기본 켜짐) */
+    suspend fun openOnly(): Boolean = context.dataStore.data.first()[K.viewOpenOnly] ?: true
+    suspend fun setOpenOnly(on: Boolean) { context.dataStore.edit { it[K.viewOpenOnly] = on } }
     suspend fun tab(): String = context.dataStore.data.first()[K.tab] ?: ""
     suspend fun setTab(name: String) { context.dataStore.edit { it[K.tab] = name } }
 

@@ -24,6 +24,10 @@ class Job:
     roles: list[str] = field(default_factory=list)              # 직무: 연구개발·SW …
     alt: list[dict] = field(default_factory=list)               # 같은 공고의 다른 수집처 [{source,url}]
     last_seen: str = ""    # 수집처에서 마지막으로 확인한 날. "" = 오늘 (지난 목록에서 이어 받은 공고만 값이 있음)
+    # 해외 공고만 (jobs/overseas.py)
+    countries: list[str] = field(default_factory=list)          # 근무 국가 (한글, 여러 곳 가능)
+    restrict: str = ""     # 국적·보안인가 요건 (예: "미국 국적·보안인가 필요"). "" = 본문에 없음
+    visa: str = ""         # 비자 후원: "지원" / "안 함" / "" (언급 없음)
 
     @property
     def key(self) -> str:

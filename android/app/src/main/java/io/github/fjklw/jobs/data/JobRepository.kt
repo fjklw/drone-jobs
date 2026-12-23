@@ -8,9 +8,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 공고 데이터: 공개 저장소의 jobs.json 을 받아 filesDir 에 캐시. 네트워크가 안 되면 캐시를 씀. */
-class JobRepository(filesDir: File) {
-    private val cacheFile = File(filesDir, "jobs.json")
+/** 공고 데이터: 공개 저장소의 jobs.json(해외는 jobs-global.json) 을 받아 filesDir 에 캐시. 네트워크가 안 되면 캐시를 씀. */
+class JobRepository(filesDir: File, private val market: Market = Market.DOMESTIC) {
+    private val cacheFile = File(filesDir, market.file)
+    private val urls = listOf(BuildConfig.DATA_URL, BuildConfig.DATA_URL_FALLBACK)
+        .map { it.substringBeforeLast('/') + "/" + market.file }
 
     suspend fun cached(): JobsFile? = withContext(Dispatchers.IO) {
         runCatching { AppJson.decodeFromString<JobsFile>(cacheFile.readText()) }.getOrNull()
@@ -19,12 +21,12 @@ class JobRepository(filesDir: File) {
     /** 서버에서 새로 받아 캐시에 저장. 실패하면 예외. */
     suspend fun refresh(): JobsFile = withContext(Dispatchers.IO) {
         var last: Exception? = null
-        for (url in listOf(BuildConfig.DATA_URL, BuildConfig.DATA_URL_FALLBACK)) {
+        for (url in urls) {
             try {
                 val text = httpGet(url)
                 val data = AppJson.decodeFromString<JobsFile>(text)
                 if (data.jobs.isEmpty()) throw IOException("빈 데이터")
-                val tmp = File(cacheFile.parentFile, "jobs.json.tmp")
+                val tmp = File(cacheFile.parentFile, "${market.file}.tmp")
                 tmp.writeText(text)
                 if (!tmp.renameTo(cacheFile)) { cacheFile.delete(); tmp.renameTo(cacheFile) }
                 return@withContext data

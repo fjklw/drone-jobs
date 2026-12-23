@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.fjklw.jobs.JobsApp
+import io.github.fjklw.jobs.data.Market
 import io.github.fjklw.jobs.logic.markSent
 import io.github.fjklw.jobs.logic.plan
 import java.time.Duration
@@ -21,18 +22,31 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-/** 하루 한 번: 공고 받기 → ☆ 마감 임박 · 새 공고 판단 → 로컬 알림 */
+/** 하루 한 번: 공고 받기 → ☆ 마감 임박 · 새 공고 판단 → 로컬 알림. 국내·해외를 차례로 확인 */
 class DailyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // 한쪽이 실패해도 다른 쪽 알림은 보낸다. 다시 시도해도 이미 보낸 알림은 기록돼 있어 중복되지 않음
+        val got = Market.entries.map { check(it) }
+        return when {
+            got.all { it == Outcome.NO_DATA } -> if (runAttemptCount < 3) Result.retry() else Result.failure()
+            Outcome.NETWORK in got || Outcome.NO_DATA in got -> if (runAttemptCount < 3) Result.retry() else Result.success()
+            else -> Result.success()
+        }
+    }
+
+    private enum class Outcome { OK, NETWORK, NO_DATA }
+
+    private suspend fun check(m: Market): Outcome {
         val c = (applicationContext as JobsApp).container
-        val fresh = runCatching { c.jobs.refresh() }
-        val data = fresh.getOrNull() ?: c.jobs.cached()
-        if (data == null) return if (runAttemptCount < 3) Result.retry() else Result.failure()
+        val repo = c.jobs(m)
+        val store = c.prefs(m)
+        val fresh = runCatching { repo.refresh() }
+        val data = fresh.getOrNull() ?: repo.cached() ?: return Outcome.NO_DATA
 
         val today = LocalDate.now()
-        val (user, state) = c.prefs.snapshot()
-        val result = plan(data.jobs, user.starred, user.alert, state, today)
+        val (user, state) = store.snapshot()
+        val result = plan(data.jobs, user.starred, user.alert, state, today, global = m.global)
         var next = result.next
         var posted = 0
         for (n in result.notices) {
@@ -48,9 +62,9 @@ class DailyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             result.notices.isNotEmpty() -> "$stamp · 알림 권한이 없어 ${result.notices.size}건 못 보냄"
             else -> "$stamp · 새 공고 없음"
         }
-        c.prefs.saveCheck(next, note)
-        Log.i(TAG, "확인 완료: $note")
-        return if (fresh.isFailure && runAttemptCount < 3) Result.retry() else Result.success()
+        store.saveCheck(next, note)
+        Log.i(TAG, "${m.name} 확인 완료: $note")
+        return if (fresh.isFailure) Outcome.NETWORK else Outcome.OK
     }
 
     companion object {

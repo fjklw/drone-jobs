@@ -53,6 +53,7 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
     val update by vm.update.collectAsStateWithLifecycle()
     var updMsg by remember { mutableStateOf("") }
     val rule = prefs.alert
+    val global = vm.market.global
     var words by remember { mutableStateOf(rule.words) }
     var wordsLoaded by remember { mutableStateOf(rule.words.isNotEmpty()) }
     // 저장값이 늦게 도착하는 경우(화면을 막 연 직후) 한 번만 채움
@@ -60,7 +61,7 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("채용 설정", fontWeight = FontWeight.Bold) },
+            title = { Text(if (global) "해외 채용 설정" else "채용 설정", fontWeight = FontWeight.Bold) },
             navigationIcon = { TextButton(onClick = onBack) { Text("◀ 닫기") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -88,12 +89,17 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
                         vm.setAlert(rule.copy(roles = if (r in rule.roles) rule.roles - r else rule.roles + r))
                     }
                 }
-                CheckLine("신입 지원 가능한 공고만", rule.juniorOnly, null) { vm.setAlert(rule.copy(juniorOnly = !rule.juniorOnly)) }
+                CheckLine(if (global) "신입·인턴 공고만" else "신입 지원 가능한 공고만", rule.juniorOnly, null) { vm.setAlert(rule.copy(juniorOnly = !rule.juniorOnly)) }
+                if (global) {
+                    CheckLine("국적·보안인가 요건 있는 공고는 빼기", rule.openOnly, data.live.count { it.restrict.isNotEmpty() }) {
+                        vm.setAlert(rule.copy(openOnly = !rule.openOnly))
+                    }
+                }
                 Sub("꼭 들어갈 말 (쉼표로 구분, 하나만 맞아도 됨)")
                 OutlinedTextField(
                     // 입력할 때마다 저장 (뒤로 가기로 닫아도 남도록)
                     value = words, onValueChange = { words = it; wordsLoaded = true; vm.setAlert(rule.copy(words = it)) },
-                    placeholder = { Text("예: 비행제어, 임베디드, 대전") }, singleLine = true,
+                    placeholder = { Text(if (global) "예: GNC, autonomy, 독일" else "예: 비행제어, 임베디드, 대전") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val n = data.live.count { rule.copy(words = words).matches(it) }
@@ -116,10 +122,15 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
             }
             Note("알림이 늦거나 안 오면: 휴대폰 설정 → 애플리케이션 → 일정달력 → 배터리 → '제한 없음'으로 바꿔 주세요.")
 
-            Section("공고 데이터", "사람인·잡코리아·잡알리오(공공기관)·회사 채용 사이트에서 매일 오전 9시 무렵 수집")
+            if (global) {
+                Section("공고 데이터", "해외 드론·방산·항공우주 회사의 공식 채용 페이지(Greenhouse·Lever·Ashby·Personio·Workday)에서 매일 오전 9시 무렵 수집")
+            } else {
+                Section("공고 데이터", "사람인·잡코리아·잡알리오(공공기관)·회사 채용 사이트에서 매일 오전 9시 무렵 수집")
+            }
             Line("마지막 갱신", data.file?.updated ?: "-")
             data.file?.status?.forEach { (k, v) -> Line(k, v) }
-            Note("지원 전에 반드시 원문 공고에서 마감일과 자격 요건을 확인하세요. 수집 대상 기업·검색어는 저장소의 검색설정.txt 에서 바꿀 수 있습니다.")
+            Note(if (global) "국적·보안인가·비자 요건은 공고 본문 문구를 자동으로 찾은 것입니다. 지원 전에 반드시 원문을 확인하세요. 수집 대상 회사는 저장소의 해외설정.txt 에서 바꿀 수 있습니다."
+                 else "지원 전에 반드시 원문 공고에서 마감일과 자격 요건을 확인하세요. 수집 대상 기업·검색어는 저장소의 검색설정.txt 에서 바꿀 수 있습니다.")
 
             Section("앱 정보", null)
             Line("버전", BuildConfig.VERSION_NAME)

@@ -53,6 +53,7 @@ import io.github.fjklw.jobs.logic.Filter
 import io.github.fjklw.jobs.logic.applyFilter
 import io.github.fjklw.jobs.logic.daysLeft
 import io.github.fjklw.jobs.logic.isInterest
+import io.github.fjklw.jobs.logic.isOpen
 import io.github.fjklw.jobs.ui.theme.X
 import io.github.fjklw.jobs.work.Notifier
 
@@ -88,7 +89,8 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         val j = data.all[key] ?: prefs.starred[key]?.toJob(key)
         if (j != null) {
             BackHandler { vm.openDetail(null) }
-            DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, vm::posting, onStar = { star(j) }, onBack = { vm.openDetail(null) })
+            DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, vm::posting, onStar = { star(j) }, onBack = { vm.openDetail(null) },
+                global = vm.market.global)
             return
         }
     }
@@ -109,11 +111,12 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("드론·방산 채용", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text(vm.market.title, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                         data.file?.let {
                             val nw = data.live.count { j -> j.isNew }
-                            val soon = data.live.count { j -> (j.daysLeft(vm.today) ?: 99) <= 7 }
-                            Text("갱신 ${it.updated} · 신규 $nw · 7일 안 마감 $soon",
+                            val tail = if (vm.market.global) "회사 ${data.live.map { j -> j.company }.toSet().size}곳"
+                                       else "7일 안 마감 ${data.live.count { j -> (j.daysLeft(vm.today) ?: 99) <= 7 }}"
+                            Text("갱신 ${it.updated} · 신규 $nw · $tail",
                                 fontSize = 12.sp, color = X.c.muted)
                         }
                     }
@@ -130,7 +133,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         },
         bottomBar = {
             NavigationBar {
-                for (v in View.entries) {
+                for (v in vm.views) {
                     NavigationBarItem(
                         selected = ui.view == v,
                         onClick = { vm.setView(v) },
@@ -142,8 +145,10 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (ui.view != View.STAR) InterestRow(ui.filter, data, vm::setFilter)
-            if (showFilters && ui.view != View.STAR) FilterPanel(ui.filter, data, vm::setFilter)
+            if (ui.view != View.STAR) {
+                if (vm.market.global) OpenRow(ui.filter, data, vm::setFilter) else InterestRow(ui.filter, data, vm::setFilter)
+            }
+            if (showFilters && ui.view != View.STAR) FilterPanel(ui.filter, data, vm::setFilter, vm.market.global)
 
             if (!notifOk) {
                 Banner("알림이 꺼져 있어 새 공고·마감 알림이 오지 않습니다.", "켜기", {
@@ -153,7 +158,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
             }
             data.error?.let { Banner(it, "다시 시도", vm::refresh, warn = true) }
             if (!showFilters && ui.filter.active && ui.view != View.STAR) {
-                Banner("필터 적용 중 · ${rows.size}건", "해제", { vm.setFilter(Filter(interestOnly = ui.filter.interestOnly)) })
+                Banner("필터 적용 중 · ${rows.size}건", "해제", { vm.setFilter(ui.filter.cleared()) })
             }
 
             if (data.loading && data.file == null) {
@@ -191,19 +196,39 @@ private fun InterestRow(f: Filter, data: DataState, onChange: (Filter) -> Unit) 
     }
 }
 
+/** 해외: 국적·보안인가 요건 없는 공고 / 전체. 미국 방산 공고는 대부분 시민권·보안인가가 필요해 기본은 '요건 없음' */
+@Composable
+private fun OpenRow(f: Filter, data: DataState, onChange: (Filter) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(f.openOnly, { onChange(f.copy(openOnly = true)) }, { Text("국적 요건 없음 ${data.live.count { it.isOpen() }}") })
+        FilterChip(!f.openOnly, { onChange(f.copy(openOnly = false)) }, { Text("전체 ${data.live.size}") })
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterPanel(f: Filter, data: DataState, onChange: (Filter) -> Unit) {
+private fun FilterPanel(f: Filter, data: DataState, onChange: (Filter) -> Unit, global: Boolean = false) {
     Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
         OutlinedTextField(
             value = f.query, onValueChange = { onChange(f.copy(query = it)) },
-            placeholder = { Text("회사·공고·지역 검색 (예: 제어, 대전)") }, singleLine = true,
+            placeholder = { Text(if (global) "회사·공고·나라 검색 (예: GNC, 독일)" else "회사·공고·지역 검색 (예: 제어, 대전)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(f.newOnly, { onChange(f.copy(newOnly = !f.newOnly)) }, { Text("신규만") })
-            FilterChip(f.juniorOnly, { onChange(f.copy(juniorOnly = !f.juniorOnly)) }, { Text("신입 가능") })
-            if (f.active) FilterChip(false, { onChange(Filter(interestOnly = f.interestOnly)) }, { Text("모두 해제") })
+            FilterChip(f.juniorOnly, { onChange(f.copy(juniorOnly = !f.juniorOnly)) }, { Text(if (global) "신입·인턴" else "신입 가능") })
+            if (f.active) FilterChip(false, { onChange(f.cleared()) }, { Text("모두 해제") })
+        }
+        if (global) {
+            // 나라: 요건 칩을 반영한 건수, 많은 순
+            val base = if (f.openOnly) data.live.filter { it.isOpen() } else data.live
+            val cnt = base.flatMap { it.countries }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                cnt.forEach { (c, n) ->
+                    val on = c in f.countries
+                    FilterChip(on, { onChange(f.copy(countries = if (on) f.countries - c else f.countries + c)) }, { Text("$c $n") })
+                }
+            }
         }
         val groupCnt = data.live.flatMap { it.groups }.groupingBy { it }.eachCount()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

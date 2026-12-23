@@ -11,12 +11,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import io.github.fjklw.expo.ui.AppViewModel as ExpoViewModel
 import io.github.fjklw.jobs.ui.AppViewModel
+import io.github.fjklw.jobs.ui.GlobalViewModel
 import io.github.fjklw.jobs.ui.HomeScreen
 import io.github.fjklw.jobs.ui.theme.JobsTheme
 import io.github.fjklw.jobs.work.Notifier
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    private val globalVm: GlobalViewModel by viewModels()
     private val expoVm: ExpoViewModel by viewModels()
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -27,7 +29,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openFrom(intent)
         setContent {
             JobsTheme {
-                HomeScreen(vm, expoVm, requestNotifPermission = {
+                HomeScreen(vm, globalVm, expoVm, requestNotifPermission = {
                     if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 })
             }
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private fun openFrom(intent: Intent?) {
         val target = intent?.getStringExtra(Notifier.EXTRA_OPEN)
         vm.openFrom(target)
+        globalVm.openFrom(target)
         expoVm.openFrom(target)
     }
 }

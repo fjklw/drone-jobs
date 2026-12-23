@@ -39,7 +39,19 @@ data class Job(
     val matchedBy: String = "",
     val alt: List<Alt> = emptyList(),
     val guide: String = "",        // 회사 지원 요령 이름 (GuideFile.companies[].name), "" = 없음
+    // 해외 공고만 (docs/jobs-global.json, jobs/overseas.py)
+    val countries: List<String> = emptyList(),   // 근무 국가 (한글). '원격' 포함 가능
+    val restrict: String = "",     // 국적·보안인가 요건 (예: "미국 국적·보안인가 필요"), "" = 본문에 없음
+    val visa: String = "",         // 비자 후원: "지원" / "안 함" / "" (언급 없음)
 )
+
+/** 국내 채용 / 해외 채용 — 데이터 파일·저장 설정·화면 문구가 다름 */
+enum class Market(val file: String, val prefix: String, val title: String) {
+    DOMESTIC("jobs.json", "", "드론·방산 채용"),
+    GLOBAL("jobs-global.json", "g.", "해외 드론·방산 채용");
+
+    val global get() = this == GLOBAL
+}
 
 /** docs/guide.json — jobs/guide.py 가 지원요령 폴더의 md 파일 로 만듦 */
 @Serializable

@@ -11,6 +11,7 @@ import io.github.fjklw.jobs.data.Job
 import io.github.fjklw.jobs.logic.Posting
 import io.github.fjklw.jobs.logic.extractTarget
 import io.github.fjklw.jobs.data.JobsFile
+import io.github.fjklw.jobs.data.Market
 import io.github.fjklw.jobs.data.UpdateCache
 import io.github.fjklw.jobs.data.UpdateChecker
 import io.github.fjklw.jobs.data.UserPrefs
@@ -30,7 +31,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** 앱 위쪽 탭 */
-enum class Tab(val label: String) { EXPO("박람회"), JOBS("채용") }
+enum class Tab(val label: String) { EXPO("박람회"), JOBS("채용"), GLOBAL("해외") }
 
 enum class View(val label: String, val icon: String) {
     CAL("캘린더", "📅"), LATEST("최신순", "☰"), DEADLINE("마감순", "⏳"), GROUP("분야별", "🏷"), STAR("관심", "★")
@@ -55,14 +56,27 @@ data class UiState(
     val guide: Boolean = false,     // 요령집 화면
 )
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+/**
+ * 채용 탭 화면 상태. 국내(DOMESTIC)와 해외(GLOBAL) 탭이 각자 하나씩 쓴다 — 데이터 파일·☆·알림 조건이 따로.
+ * 위쪽 탭 선택과 업데이트 확인은 국내 쪽 하나만 맡는다.
+ */
+open class AppViewModel(app: Application, val market: Market) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, Market.DOMESTIC)
+
     private val c = (app as JobsApp).container
+    private val store = c.prefs(market)
+    private val repo = c.jobs(market)
     val today: String = LocalDate.now().toString()
+
+    /** 아래쪽 보기 단추. 해외 공고는 대부분 마감일이 없어 캘린더를 빼고 최신순부터 */
+    val views: List<View> = if (market.global) View.entries - View.CAL else View.entries.toList()
 
     private val _data = MutableStateFlow(DataState())
     val data: StateFlow<DataState> = _data.asStateFlow()
 
-    private val _ui = MutableStateFlow(UiState())
+    private val _ui = MutableStateFlow(
+        if (market.global) UiState(view = View.LATEST, filter = Filter(openOnly = true)) else UiState()
+    )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     private val _guide = MutableStateFlow<GuideFile?>(null)
@@ -70,7 +84,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _advice = MutableStateFlow<Map<String, Advice>>(emptyMap())
     val advice: StateFlow<Map<String, Advice>> = _advice.asStateFlow()
 
-    val prefs: StateFlow<UserPrefs> = c.prefs.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs())
+    val prefs: StateFlow<UserPrefs> = store.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs())
 
     /** 새 버전이 있으면 그 정보, 없으면 null */
     val update: StateFlow<UpdateCache?> = c.prefs.update
@@ -84,18 +98,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            val on = c.prefs.interestOnly()
+            if (market.global) {
+                val open = store.openOnly()
+                if (!fromNotice) _ui.update { it.copy(filter = it.filter.copy(openOnly = open)) }
+                return@launch
+            }
+            val on = store.interestOnly()
             if (!fromNotice) _ui.update { it.copy(filter = it.filter.copy(interestOnly = on)) }
-            val saved = Tab.entries.firstOrNull { it.name == c.prefs.tab() } ?: Tab.JOBS
+            val saved = Tab.entries.firstOrNull { it.name == store.tab() } ?: Tab.JOBS
             _tab.compareAndSet(null, saved)
         }
         viewModelScope.launch {
-            c.jobs.cached()?.let { setFile(it) }
+            repo.cached()?.let { setFile(it) }
             c.guide.guide(network = false)?.let { _guide.value = it }
-            c.guide.advice(network = false)?.let { _advice.value = it }
+            if (!market.global) c.guide.advice(network = false)?.let { _advice.value = it }
             refresh()
         }
-        viewModelScope.launch { checkUpdate(force = false) }
+        if (!market.global) viewModelScope.launch { checkUpdate(force = false) }
     }
 
     private fun setFile(f: JobsFile) {
@@ -109,13 +128,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _data.update { it.copy(refreshing = true) }
             try {
-                val f = c.jobs.refresh()
+                val f = repo.refresh()
                 setFile(f)
-                c.prefs.seedIfNeeded(f.jobs.map { it.key }, today)
+                store.seedIfNeeded(f.jobs.map { it.key }, today)
                 _data.update { it.copy(error = null) }
                 // 요령집·AI 분석은 없어도 목록은 보이도록 따로, 실패는 조용히
                 c.guide.guide(network = true)?.let { _guide.value = it }
-                c.guide.advice(network = true)?.let { _advice.value = it }
+                if (!market.global) c.guide.advice(network = true)?.let { _advice.value = it }
             } catch (e: Exception) {
                 _data.update {
                     it.copy(error = if (it.file == null) "공고를 불러오지 못했습니다. 인터넷 연결을 확인하세요."
@@ -134,13 +153,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return runCatching { UpdateChecker.fetch().also { c.prefs.saveUpdate(it) } }.getOrNull()
     }
 
-    fun toggleStar(j: Job) = viewModelScope.launch { c.prefs.toggleStar(j) }
-    fun removeStar(key: String) = viewModelScope.launch { c.prefs.removeStar(key) }
-    fun setAlert(a: AlertRule) = viewModelScope.launch { c.prefs.setAlert(a) }
-    fun setNotifAsked() = viewModelScope.launch { c.prefs.setNotifAsked() }
+    fun toggleStar(j: Job) = viewModelScope.launch { store.toggleStar(j) }
+    fun removeStar(key: String) = viewModelScope.launch { store.removeStar(key) }
+    fun setAlert(a: AlertRule) = viewModelScope.launch { store.setAlert(a) }
+    fun setNotifAsked() = viewModelScope.launch { store.setNotifAsked() }
     fun debugForget(n: Int) = viewModelScope.launch {
         val rule = prefs.value.alert
-        c.prefs.debugForget(_data.value.live.filter { rule.matches(it) }.take(n).map { it.key })
+        store.debugForget(_data.value.live.filter { rule.matches(it) }.take(n).map { it.key })
     }
 
     fun setView(v: View) = _ui.update { it.copy(view = v) }
@@ -154,7 +173,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun showGuide(show: Boolean) = _ui.update { it.copy(guide = show) }
     fun setFilter(f: Filter) {
-        if (f.interestOnly != _ui.value.filter.interestOnly) viewModelScope.launch { c.prefs.setInterestOnly(f.interestOnly) }
+        if (f.interestOnly != _ui.value.filter.interestOnly) viewModelScope.launch { store.setInterestOnly(f.interestOnly) }
+        if (f.openOnly != _ui.value.filter.openOnly) viewModelScope.launch { store.setOpenOnly(f.openOnly) }
         _ui.update {
             // 검색어를 입력하면 ★ 화면에서 최신순으로 (웹앱과 같음)
             it.copy(filter = f, view = if (it.view == View.STAR && f.query != it.filter.query) View.LATEST else it.view)
@@ -162,7 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setTab(t: Tab) {
         _tab.value = t
-        viewModelScope.launch { c.prefs.setTab(t.name) }
+        viewModelScope.launch { store.setTab(t.name) }
     }
     fun shiftMonth(n: Int) = _ui.update {
         val m = if (n == 0) YearMonth.now() else it.month.plusMonths(n.toLong())
@@ -170,15 +190,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun select(d: LocalDate) = _ui.update { it.copy(selected = d) }
 
-    /** 알림을 눌러 들어온 경우 */
+    /** 알림을 눌러 들어온 경우. target: "star"·"new" (국내), "global-star"·"global-new" (해외), "expo-…" (박람회) */
     fun openFrom(target: String?) {
         if (target == null) return
-        _tab.value = if (target.startsWith("expo-")) Tab.EXPO else Tab.JOBS
-        if (target == "new") fromNotice = true
-        when (target) {
+        _tab.value = when {
+            target.startsWith("expo-") -> Tab.EXPO
+            target.startsWith("global-") -> Tab.GLOBAL
+            else -> Tab.JOBS
+        }
+        val mine = if (market.global) target.removePrefix("global-").takeIf { target.startsWith("global-") }
+                   else target.takeUnless { it.startsWith("global-") || it.startsWith("expo-") }
+        if (mine == "new") fromNotice = true
+        when (mine) {
             "star" -> _ui.update { it.copy(view = View.STAR, settings = false, detail = null, guide = false) }
             // 폰이 며칠 꺼져 있었으면 알림에 서버의 '오늘 신규'가 아닌 공고도 섞이므로 필터 없이 최신순으로
-            "new" -> _ui.update { it.copy(view = View.LATEST, filter = Filter(), settings = false, detail = null, guide = false) }
+            // (해외는 알림 조건이 '요건 없는 공고만'이 기본이라 그 칩은 켜 둠)
+            "new" -> _ui.update {
+                it.copy(view = View.LATEST, filter = Filter(openOnly = market.global && prefs.value.alert.openOnly),
+                    settings = false, detail = null, guide = false)
+            }
         }
     }
 }
+
+/** 해외 탭 (MainActivity 가 viewModels() 로 따로 만든다) */
+class GlobalViewModel(app: Application) : AppViewModel(app, Market.GLOBAL)

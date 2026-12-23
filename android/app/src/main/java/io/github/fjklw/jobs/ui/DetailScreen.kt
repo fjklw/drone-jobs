@@ -51,6 +51,7 @@ fun DetailScreen(
     j: Job, today: String, starred: Boolean, advice: Advice?, guide: GuideFile?,
     loadPosting: suspend (Job) -> Posting?,
     onStar: () -> Unit, onBack: () -> Unit,
+    global: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val posting by produceState<PostingState>(PostingState.Loading, j.key) {
@@ -73,8 +74,9 @@ fun DetailScreen(
             // 공고 요약
             Text(j.company, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = X.c.muted)
             Text(j.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, modifier = Modifier.padding(top = 2.dp))
-            val meta = listOf(j.location, j.career, j.edu, j.empType, if (j.end.isNotEmpty()) "~${md(j.end)}" else j.endText, j.source)
-                .filter { it.isNotBlank() }.joinToString(" · ")
+            val meta = listOf(if (j.countries.isNotEmpty()) j.countries.joinToString("·") else "", j.location, j.career, j.edu, j.empType,
+                if (j.end.isNotEmpty()) "~${md(j.end)}" else j.endText, j.source.takeIf { it != j.company }.orEmpty())
+                .filter { it.isNotBlank() }.distinct().joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Text(meta, fontSize = 13.sp, color = X.c.muted, modifier = Modifier.weight(1f))
                 DeadlineBadge(j, today)
@@ -89,26 +91,32 @@ fun DetailScreen(
             }
             if (j.alt.isNotEmpty()) {
                 FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("같은 공고:", fontSize = 12.sp, color = X.c.muted)
+                    Text(if (global) "다른 근무지:" else "같은 공고:", fontSize = 12.sp, color = X.c.muted)
                     j.alt.forEach { a ->
-                        TextButton(onClick = { openUrl(ctx, a.url) }) { Text("${a.source} ↗", fontSize = 12.sp) }
+                        TextButton(onClick = { openUrl(ctx, a.url) }) { Text("${a.source.substringBefore(',').take(24)} ↗", fontSize = 12.sp) }
                     }
                 }
             }
+            if (global) GlobalNotice(j)
 
             Text("이 공고 준비 포인트", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             if (advice != null) AdviceCard(advice)
-            PostingCard(posting)
+            if (global) Note("해외 공고는 앱이 본문을 읽지 않습니다. 원문(영문)에서 업무·자격 요건을 확인하거나 아래 'Claude에게 물어보기'로 한국어 요약을 받으세요.")
+            else PostingCard(posting)
             OutlinedButton(
-                onClick = { askClaude(ctx, claudePrompt(j, (posting as? PostingState.Done)?.p)) },
+                onClick = { askClaude(ctx, claudePrompt(j, (posting as? PostingState.Done)?.p, global)) },
                 enabled = posting != PostingState.Loading,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) { Text("Claude에게 맞춤 준비 물어보기") }
-            Text("공고 요점과 '경력 이직 기준 스펙·포트폴리오·면접 정리' 질문을 Claude 앱으로 넘깁니다(클립보드에도 복사). 이어서 내 경력을 적으면 비교해 줍니다.",
+            Text(if (global) "공고 링크와 '한국 국적 경력자 기준 요건·영문 이력서·면접 정리' 질문을 Claude 앱으로 넘깁니다(클립보드에도 복사). 이어서 내 경력을 적으면 비교해 줍니다."
+                 else "공고 요점과 '경력 이직 기준 스펙·포트폴리오·면접 정리' 질문을 Claude 앱으로 넘깁니다(클립보드에도 복사). 이어서 내 경력을 적으면 비교해 줍니다.",
                 fontSize = 12.sp, color = X.c.muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
 
             Text("지원 요령", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
-            if (guide == null) {
+            if (global) {
+                Fold("해외 지원 체크", "공고 원문으로 꼭 확인", startOpen = true) { MdText(GLOBAL_CHECK) }
+                guide?.let { g -> j.roles.filter { it in g.roles }.forEach { r -> Fold("직무 요령 · $r") { MdText(g.roles.getValue(r)) } } }
+            } else if (guide == null) {
                 Text("요령집을 아직 받지 못했습니다. 인터넷에 연결되면 받아 옵니다.", fontSize = 13.sp, color = X.c.muted)
             } else {
                 guide.companyFor(j)?.let { c ->
@@ -125,6 +133,30 @@ fun DetailScreen(
         }
     }
 }
+
+/** 해외 공고: 국적·보안인가·비자 요건 안내 (수집기가 본문에서 찾은 문구 기준) */
+@Composable
+private fun GlobalNotice(j: Job) {
+    val lines = buildList {
+        if (j.restrict.isNotEmpty()) add("⚠ 본문에 ${j.restrict} 요건이 있습니다. 미국 'U.S. Person'은 시민권자·영주권자를 뜻하고, 보안인가(clearance)는 대개 그 나라 국적자만 받을 수 있습니다.")
+        else add("본문에서 국적·보안인가 요건 문구를 찾지 못했습니다. 그래도 근무 국가의 취업 자격은 따로 필요합니다.")
+        when (j.visa) {
+            "지원" -> add("본문에 비자 후원(sponsorship) 언급이 있습니다. 조건은 원문으로 확인하세요.")
+            "안 함" -> add("본문에 비자 후원을 하지 않는다는 문구가 있습니다. 근무 국가의 취업 자격이 이미 있어야 합니다.")
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        lines.forEach { MdText(it) }
+        Text("요건은 본문 문구를 자동으로 찾은 것이라 틀릴 수 있습니다.", fontSize = 11.sp, color = X.c.muted, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** 해외 지원 공통 체크 (일반 사항만. 나라·회사별 조건은 공고 원문이 우선) */
+private const val GLOBAL_CHECK = """- 취업 자격: 근무 국가에서 일할 자격(비자·영주권)이 있는지, 회사가 비자를 후원하는지 공고에서 먼저 확인합니다.
+- 미국 방산·우주: ITAR·EAR(수출 통제) 대상 업무는 'U.S. Person'(시민권자·영주권자)만 뽑는 경우가 많고, 보안인가(Secret·TS/SCI)는 미국 시민권이 있어야 받을 수 있습니다.
+- 호주·영국 방산: NV1·NV2(호주), SC·DV(영국) 같은 보안인가 요건은 대개 그 나라 국적·거주 이력이 필요합니다.
+- 영문 이력서: 미국은 보통 1~2쪽 Resume, 영국·유럽은 CV라고 부릅니다. 미국·영국은 사진·생년월일·가족 사항을 넣지 않고, 성과를 숫자로 씁니다.
+- 원격·다른 근무지: 'Remote'라도 대개 그 나라 안에서만 원격입니다. 근무지가 여러 곳이면 '다른 근무지' 링크로 각각 확인합니다."""
 
 private sealed interface PostingState {
     data object Loading : PostingState

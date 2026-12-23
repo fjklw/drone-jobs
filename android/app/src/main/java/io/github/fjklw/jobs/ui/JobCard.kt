@@ -70,16 +70,24 @@ fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -
                     textDecoration = if (past) TextDecoration.LineThrough else null,
                     modifier = Modifier.padding(top = 1.dp),
                 )
-                val meta = listOf(j.location, j.career, j.edu, j.empType, if (j.end.isNotEmpty()) "~${md(j.end)}" else "", j.source)
-                    .filter { it.isNotBlank() }.joinToString(" · ")
+                val meta = listOf(shortLocation(j), j.career, j.edu, j.empType, if (j.end.isNotEmpty()) "~${md(j.end)}" else "",
+                    j.source.takeIf { it != j.company }.orEmpty())
+                    .filter { it.isNotBlank() }.distinct().joinToString(" · ")
                 Text(meta, fontSize = 12.sp, color = X.c.muted, lineHeight = 17.sp, modifier = Modifier.padding(top = 3.dp))
+                if (j.restrict.isNotEmpty() || j.visa.isNotEmpty()) {
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (j.restrict.isNotEmpty()) Badge("⚠ ${j.restrict}", X.c.warn, X.c.onSoft)
+                        visaLabel(j.visa)?.let { Tag(it) }
+                    }
+                }
                 val tags = j.groups.map { it to true } + j.roles.filter { it != "기타" }.map { it to false }
                 if (tags.isNotEmpty() || j.alt.isNotEmpty()) {
                     FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         tags.forEach { (t, g) -> Tag(t, g) }
                         j.alt.forEach { a ->
-                            Text("${a.source} ↗", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary,
+                            Text("${a.source.substringBefore(',').take(20)} ↗", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable { openUrl(ctx, a.url) }
                                     .padding(horizontal = 4.dp, vertical = 1.dp))
                         }
@@ -98,6 +106,21 @@ fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -
             }
         }
     }
+}
+
+/** 카드에 쓰는 근무지: 해외 공고는 '미국·호주 · Costa Mesa 외 2곳', 국내는 원문 그대로 */
+fun shortLocation(j: Job): String {
+    if (j.countries.isEmpty()) return j.location
+    val places = j.location.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+    val first = places.firstOrNull()?.substringBefore(',')?.take(24).orEmpty()
+    val more = if (places.size > 1) " 외 ${places.size - 1}곳" else ""
+    return j.countries.joinToString("·") + if (first.isNotEmpty()) " · $first$more" else ""
+}
+
+fun visaLabel(v: String): String? = when (v) {
+    "지원" -> "비자 후원 언급"
+    "안 함" -> "비자 후원 안 함"
+    else -> null
 }
 
 @Composable

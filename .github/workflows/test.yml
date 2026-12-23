@@ -4,7 +4,7 @@ name: 규칙 테스트
 on:
   push:
     branches: [main]
-    paths: ["jobs/**", "tests/**", "검색설정.txt", "지원요령/**", ".github/workflows/test.yml"]
+    paths: ["jobs/**", "tests/**", "검색설정.txt", "해외설정.txt", "지원요령/**", ".github/workflows/test.yml"]
   pull_request:
   workflow_dispatch:
 

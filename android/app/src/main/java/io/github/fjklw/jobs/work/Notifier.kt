@@ -19,7 +19,7 @@ import io.github.fjklw.jobs.logic.NoticeKind
 object Notifier {
     const val CH_DEADLINE = "starred_deadline"
     const val CH_NEW = "new_jobs"
-    const val EXTRA_OPEN = "open"            // "star" | "new"
+    const val EXTRA_OPEN = "open"            // "star" | "new" | "global-star" | "global-new"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -41,9 +41,9 @@ object Notifier {
         if (!canPost(context)) return false
         val deadline = n.kind == NoticeKind.DEADLINE
         val intent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_OPEN, if (deadline) "star" else "new")
+            .putExtra(EXTRA_OPEN, (if (n.global) "global-" else "") + if (deadline) "star" else "new")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val id = if (deadline) (n.jobKey ?: n.title).hashCode() else 1_000_001
+        val id = if (deadline) (n.jobKey ?: n.title).hashCode() else if (n.global) 1_000_002 else 1_000_001
         val pi = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notif = NotificationCompat.Builder(context, if (deadline) CH_DEADLINE else CH_NEW)
             .setSmallIcon(R.drawable.ic_stat_notify)

@@ -144,14 +144,15 @@ def collect(cfg: cfgmod.Config, today: date, tally: Tally) -> list[tuple[Job, bo
     return raw
 
 
-def carry_over(jobs: list[Job], tally: Tally, today: date) -> list[Job]:
-    """접속이 안 된 수집처의 공고는 지난 목록(docs/jobs.json)에서 이어 받는다 — 하루 막혔다고 목록에서 사라지지 않도록."""
+def carry_over(jobs: list[Job], tally: Tally, today: date, app_data: Path | None = None) -> list[Job]:
+    """접속이 안 된 수집처의 공고는 지난 목록(docs/jobs.json)에서 이어 받는다 — 하루 막혔다고 목록에서 사라지지 않도록.
+    app_data: 지난 목록 파일 (해외 수집은 docs/jobs-global.json)"""
     # 연달아 접속 실패로 건너뛴 곳 + 요청이 한 번뿐인 회사 사이트처럼 전부 실패해 0건인 곳
     down = tally.down | {s for s in tally.fail if tally.n.get(s, 0) == 0}
     if not down:
         return jobs
     try:
-        data = json.loads(APP_DATA.read_text(encoding="utf-8"))
+        data = json.loads((app_data or APP_DATA).read_text(encoding="utf-8"))
         prev, prev_day = data["jobs"], data.get("today", "")
     except (FileNotFoundError, ValueError, KeyError):
         return jobs
@@ -175,7 +176,8 @@ def carry_over(jobs: list[Job], tally: Tally, today: date) -> list[Job]:
                 career=r.get("career", ""), edu=r.get("edu", ""), location=r.get("location", ""),
                 emp_type=r.get("empType", ""), matched_by=r.get("matchedBy", ""),
                 groups=r.get("groups", []), roles=r.get("roles", []),
-                alt=[dict(a) for a in r.get("alt", [])], last_seen=last)
+                alt=[dict(a) for a in r.get("alt", [])], last_seen=last,
+                countries=r.get("countries", []), restrict=r.get("restrict", ""), visa=r.get("visa", ""))
         jobs.append(j)
         by_name[k] = j
         tally.carried[src] = tally.carried.get(src, 0) + 1
@@ -224,11 +226,13 @@ def tidy(raw: list[tuple[Job, bool]], cfg: cfgmod.Config, today: date) -> list[J
     return jobs
 
 
-def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
-    """처음 본 날 기록. 반환: 공고 key → 처음 본 날. 첫 실행은 전부 '오늘 이전'으로 보아 신규 폭탄을 막는다."""
+def mark_new(jobs: list[Job], today: date, seen_path: Path | None = None) -> dict[str, str]:
+    """처음 본 날 기록. 반환: 공고 key → 처음 본 날. 첫 실행은 전부 '오늘 이전'으로 보아 신규 폭탄을 막는다.
+    seen_path: 기록 파일 (해외 수집은 output/seen-global.json)"""
     t = today.isoformat()
+    seen_file = seen_path or SEEN
     try:
-        seen: dict[str, str] = json.loads(SEEN.read_text(encoding="utf-8"))
+        seen: dict[str, str] = json.loads(seen_file.read_text(encoding="utf-8"))
         first_run = False
     except FileNotFoundError:
         seen, first_run = {}, True
@@ -253,8 +257,8 @@ def mark_new(jobs: list[Job], today: date) -> dict[str, str]:
     # 지금 목록에 있는 것은 계속 기억하고, 목록에서 빠진 것은 날짜가 지나면 잊는다
     # (수집이 하루 실패해 잠깐 빠졌다 돌아와도 다시 '신규'가 되지 않도록 바로 지우지 않음)
     keep = {k: v for k, v in seen.items() if k in listed or v >= cutoff}
-    SEEN.parent.mkdir(exist_ok=True)
-    SEEN.write_text(json.dumps(keep, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
+    seen_file.parent.mkdir(exist_ok=True)
+    seen_file.write_text(json.dumps(keep, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
     return first
 
 

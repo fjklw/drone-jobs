@@ -46,6 +46,7 @@ class Config:
     ignore: list[str]
     exclude: list[str]
     roles: list[tuple[str, list[str]]]
+    sites: list[tuple[str, str]] = field(default_factory=list)   # 해외설정: (회사 이름, "greenhouse:주소" …)
 
     # ---------- 편의 ----------
     @property
@@ -92,8 +93,8 @@ class Config:
         return [w for w in words if _has(t, w.lower())]
 
     def excluded(self, job: Job) -> bool:
-        t = f"{job.title} {job.company}"
-        return any(w and w in t for w in self.exclude)
+        t = f"{job.title} {job.company}".lower()
+        return any(w and w.lower() in t for w in self.exclude)
 
     def company_of(self, company: str) -> Company | None:
         for c in self.companies:
@@ -101,13 +102,15 @@ class Config:
                 return c
         return None
 
-    def classify(self, job: Job, public: bool = False) -> bool:
+    def classify(self, job: Job, public: bool = False, extra: str = "", all_jobs: bool = False) -> bool:
         """분야·직무 태그를 붙이고, 수집 대상이면 True.
-        public=True 는 잡알리오 공고 (기관 목록 또는 공공기관 검색어로만 판정)."""
+        public=True 는 잡알리오 공고 (기관 목록 또는 공공기관 검색어로만 판정).
+        extra: 분야 판정에 같이 볼 글 (해외 회사 사이트의 부서 이름 등)
+        all_jobs: '이름*' 회사라도 이 공고는 검색어 없이 받음 (해외 큰 회사의 미국 밖 지사 공고)"""
         if self.excluded(job):
             return False
         # 분야는 제목·회사명으로만 판정 (수집처의 업종 분류 문구는 너무 넓어 엉뚱한 공고가 걸림)
-        text = f"{job.title} {job.company}"
+        text = f"{job.title} {job.company} {extra}"
         groups: list[str] = []
         how = ""
         if public:
@@ -123,7 +126,7 @@ class Config:
         else:
             comp = self.company_of(job.company)
             hits = [g.name for g in self.groups if not g.orgs and self.word_hits(text, g.words)]
-            if comp and (not comp.need_word or hits):
+            if comp and (not comp.need_word or hits or all_jobs):
                 groups.append(comp.group)
                 how = "기업"
             if hits:
@@ -139,9 +142,9 @@ class Config:
 
 
 def _has(text: str, word: str) -> bool:
-    """영문 약어(UAV, AI, PM …)는 낱말 경계로, 한글은 포함 여부로 찾는다."""
+    """영문 낱말·약어(UAV, AI, drone …)는 낱말 경계로(복수형 -s·-es 포함), 한글은 포함 여부로 찾는다."""
     if re.fullmatch(r"[a-z0-9/&\-]+", word):
-        return re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text) is not None
+        return re.search(rf"(?<![a-z0-9]){re.escape(word)}(?:e?s)?(?![a-z0-9])", text) is not None
     return word in text
 
 
@@ -154,6 +157,7 @@ def load(path: Path) -> Config:
     ignore: list[str] = []
     exclude: list[str] = []
     roles: list[tuple[str, list[str]]] = []
+    sites: list[tuple[str, str]] = []
     section = ""
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.split("#", 1)[0].strip()
@@ -185,4 +189,8 @@ def load(path: Path) -> Config:
         elif section == "직무":
             name, _, val = line.partition("=")
             roles.append((name.strip(), _split(val)))
-    return Config(groups, ignore, exclude, roles)
+        elif section == "채용 사이트":
+            name, _, val = line.partition("=")
+            if name.strip() and val.strip():
+                sites.append((name.strip(), val.strip()))
+    return Config(groups, ignore, exclude, roles, sites)

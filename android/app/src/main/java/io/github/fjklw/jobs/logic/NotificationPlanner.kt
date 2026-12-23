@@ -20,6 +20,7 @@ data class AlertRule(
     val roles: Set<String> = emptySet(),
     val words: String = "",          // 쉼표로 구분, 하나만 맞아도 됨 (제목·회사명)
     val juniorOnly: Boolean = false,
+    val openOnly: Boolean = true,    // 해외: 국적·보안인가 요건 있는 공고는 알리지 않음 (국내 공고는 요건 값이 없어 영향 없음)
 ) {
     val wordList get() = words.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
     val narrowed get() = groups.isNotEmpty() || roles.isNotEmpty() || wordList.isNotEmpty() || juniorOnly
@@ -29,6 +30,7 @@ data class AlertRule(
         if (groups.isNotEmpty() && j.groups.none { it in groups }) return false
         if (roles.isNotEmpty() && j.roles.none { it in roles }) return false
         if (juniorOnly && !j.isJunior()) return false
+        if (openOnly && !j.isOpen()) return false
         val ws = wordList
         if (ws.isNotEmpty()) {
             val text = "${j.title} ${j.company}".lowercase()
@@ -47,6 +49,7 @@ data class Notice(
     val lines: List<String>,
     val jobKey: String? = null,
     val url: String? = null,
+    val global: Boolean = false,  // 해외 탭 알림 (누르면 해외 탭으로)
 )
 
 data class PlanResult(val notices: List<Notice>, val next: CheckState)
@@ -58,6 +61,7 @@ fun deadlineText(j: Job): String =
 /**
  * @param rows   이번에 받은 전체 공고
  * @param state  지난번까지의 기록 (본 것·보낸 것)
+ * @param global 해외 공고 (알림 제목에 '해외'를 붙이고, 누르면 해외 탭으로)
  * @return 보낼 알림 + 저장할 새 기록 (알림을 실제로 보낸 뒤 next 를 저장)
  */
 fun plan(
@@ -66,6 +70,7 @@ fun plan(
     rule: AlertRule,
     state: CheckState,
     today: LocalDate,
+    global: Boolean = false,
 ): PlanResult {
     val t = today.toString()
     val byKey = rows.associateBy { it.key }
@@ -80,7 +85,7 @@ fun plan(
         val whenStr = if (left == 0) "오늘 마감" else "마감 D-$left"
         val lines = mutableListOf(j.title)
         if (key !in byKey) lines += "(목록에서 사라졌습니다 — 조기 마감됐을 수 있음)"
-        out += Notice(listOf(id), NoticeKind.DEADLINE, "[$whenStr] ${j.company}", lines, key, j.url)
+        out += Notice(listOf(id), NoticeKind.DEADLINE, "[$whenStr] ${j.company}", lines, key, j.url, global)
     }
 
     // 2) 새 공고: 이 폰이 처음 보는 것. 설치 직후 첫 목록(seeded=false)은 알리지 않음
@@ -91,7 +96,8 @@ fun plan(
         if (fresh.isNotEmpty()) {
             val lines = fresh.take(MAX_LIST).map { j -> "• ${j.company} — ${j.title} (${deadlineText(j)})" }.toMutableList()
             if (fresh.size > MAX_LIST) lines += "…외 ${fresh.size - MAX_LIST}건"
-            out += Notice(fresh.map { "${it.key}|new" }, NoticeKind.NEW_JOBS, "새 채용 공고 ${fresh.size}건", lines)
+            val title = if (global) "새 해외 채용 공고 ${fresh.size}건" else "새 채용 공고 ${fresh.size}건"
+            out += Notice(fresh.map { "${it.key}|new" }, NoticeKind.NEW_JOBS, title, lines, global = global)
         }
     }
 

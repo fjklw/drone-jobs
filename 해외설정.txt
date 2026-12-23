@@ -1,0 +1,79 @@
+# 해외 드론·방산·항공우주 채용 공고 수집 설정 (jobs/overseas.py → docs/jobs-global.json)
+# - 형식은 검색설정.txt 와 같습니다. '#' 뒤는 설명이라 무시됩니다.
+# - 해외는 사람인 같은 검색 사이트가 없어서, 아래 [채용 사이트]에 적은 회사의 공식 채용 페이지만 읽습니다.
+#
+# [채용 사이트]  회사 이름 = 종류:주소
+#   회사 채용 페이지 주소를 보고 종류를 고릅니다.
+#     boards.greenhouse.io/XXX  또는 job-boards.greenhouse.io/XXX  → greenhouse:XXX
+#     jobs.lever.co/XXX                                             → lever:XXX
+#     jobs.ashbyhq.com/XXX                                          → ashby:XXX
+#     XXX.jobs.personio.de (또는 .com)                              → personio:XXX
+#     XXX.wd3.myworkdayjobs.com/사이트                              → workday:XXX/wd3/사이트
+#   회사 이름은 아래 [분야]의 '기업:' 이름과 같아야 그 분야로 분류됩니다.
+#
+# [분야: 이름]
+#   기업:   이 회사 공고는 모두 수집. 이름 끝에 * 를 붙이면 제목·부서에 검색어가 들어간 공고만 (큰 회사용)
+#   검색어: 공고 제목·부서 이름에 이 말이 있으면 이 분야 태그를 붙임 (영어 복수형 -s 는 자동으로 같이 찾음)
+
+[채용 사이트]
+Anduril Industries = greenhouse:andurilindustries
+Helsing = greenhouse:helsing
+Epirus = greenhouse:epirus
+CHAOS Industries = greenhouse:chaosindustries
+Mach Industries = greenhouse:machindustries
+Alpine Eagle = greenhouse:alpineeagle
+Saronic = ashby:saronic
+Picogrid = ashby:picogrid
+Skydio = ashby:skydio
+Zipline = greenhouse:flyzipline
+Wing = greenhouse:wing
+Neros Technologies = greenhouse:nerostechnologies
+Auterion = greenhouse:auterion
+DroneShield = greenhouse:droneshield
+Unusual Machines = greenhouse:unusualmachines
+BRINC = ashby:brinc
+Wingcopter = personio:wingcopter
+Elroy Air = lever:elroyair
+Hermeus = lever:hermeus
+Vertical Aerospace = ashby:vertical-aerospace
+REGENT = ashby:regent
+Rocket Lab = greenhouse:rocketlab
+Airbus = workday:ag/wd3/Airbus
+
+[분야: 방산]
+검색어: defense, defence, military, counter-uas, c-uas, counter-drone, missile, munition, weapon, interceptor, electronic warfare, radar, air defense, air defence, battlespace, strike, mission systems, c2, isr, loitering, hypersonic
+기업: Anduril Industries*, Helsing, Epirus, CHAOS Industries, Mach Industries, Alpine Eagle, Saronic, Picogrid
+
+[분야: 드론]
+검색어: drone, drohne, uav, uas, suas, unmanned, uncrewed, autonomous aircraft, autonomy, multirotor, multicopter, quadcopter, vtol
+기업: Skydio, Zipline, Wing, Neros Technologies, Auterion, DroneShield, Unusual Machines, BRINC, Wingcopter, Elroy Air
+
+[분야: 항공우주]
+검색어: aerospace, aircraft, aviation, avionics, flight, airframe, aerodynamic, aerodynamics, propulsion, gnc, guidance, satellite, spacecraft, space, launch, rocket, evtol, airworthiness
+기업: Hermeus, Vertical Aerospace, REGENT, Rocket Lab*, Airbus*
+
+# 검색어를 찾기 전에 지우는 말 (다른 뜻으로 잘못 걸리는 경우)
+[무시]
+office space, workspace, white space, strike a balance, flight risk
+
+# 제목에 이 말이 있으면 수집하지 않음 (대소문자 구분 없음) — 회계·법무·인사·채용·시설·식당 같은 회사 운영 직무
+[제외]
+accountant, accounting, accounts payable, accounts receivable, payroll, tax, treasury, auditor
+counsel, paralegal, legal, attorney, contracts manager
+recruiter, recruiting, talent acquisition, sourcer, people partner, people business partner, people operations, hr business partner, human resources, benefits, compensation analyst
+executive assistant, administrative assistant, office manager, receptionist, workplace, facilities, custodian, janitor, chef, cook, barista, food service, kitchen
+marketing, brand, corporate communications, communications manager, communications specialist, public affairs, events coordinator, social media, content creator, copywriter
+security officer, security guard, truck driver, delivery driver, cdl, warehouse associate, material handler
+
+# 직무 분류: 제목·부서 이름에 오른쪽 말이 있으면 그 직무 태그 (검색설정.txt 의 직무 이름과 같게)
+[직무]
+연구개발 = research, scientist, r&d, phd, researcher, member of technical staff
+SW·임베디드 = software, firmware, embedded, developer, devops, sre, site reliability, backend, frontend, full stack, fullstack, machine learning, ml, ai, perception, computer vision, data, cloud, infrastructure, platform engineer, security engineer
+제어·항법 = gnc, guidance, navigation, controls, control systems, flight control, autonomy, autonomous, robotics, motion planning, state estimation, localization
+기계·구조 = mechanical, structures, structural, stress, airframe, thermal, design engineer, composite, propulsion, aerodynamic, aerodynamics, cfd, fea
+전자·통신 = electrical, electronics, hardware engineer, pcb, rf, antenna, power electronics, communications engineer, signal processing, fpga, asic, harness, radar
+생산·품질 = manufacturing, production, quality, technician, assembly, machinist, supply chain, sourcing, procurement, operations, maintenance, logistics
+시험평가 = test, testing, verification, validation, flight test, integration, v&v, qualification
+조종·교육 = pilot, operator, instructor, trainer, training
+영업·사업 = sales, business development, account executive, account manager, program manager, product manager, capture, partnerships, customer success, field engineer, forward deployed, solutions engineer, strategy
+경영지원 = finance, analyst, administrator, coordinator, it support, it specialist, compliance, trade compliance, export control

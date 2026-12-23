@@ -33,9 +33,17 @@ data class Filter(
     val newOnly: Boolean = false,
     val juniorOnly: Boolean = false,
     val interestOnly: Boolean = false,   // 관심 기업 공고만. 화면 위 칩으로 따로 고르므로 active 에는 넣지 않는다
+    val openOnly: Boolean = false,       // 해외: 국적·보안인가 요건 없는 공고만. 화면 위 칩 (active 에 안 넣음)
+    val countries: Set<String> = emptySet(),   // 해외: 근무 국가
 ) {
-    val active get() = query.isNotBlank() || groups.isNotEmpty() || roles.isNotEmpty() || newOnly || juniorOnly
+    val active get() = query.isNotBlank() || groups.isNotEmpty() || roles.isNotEmpty() || newOnly || juniorOnly || countries.isNotEmpty()
+
+    /** '모두 해제' — 화면 위 칩(관심 기업만·요건 없는 것만)은 그대로 둠 */
+    fun cleared() = Filter(interestOnly = interestOnly, openOnly = openOnly)
 }
+
+/** 해외: 국적·보안인가 요건이 본문에 없는 공고 */
+fun Job.isOpen() = restrict.isEmpty()
 
 /** 검색설정.txt 에 적어 둔 기업·기관의 공고 (검색어로만 걸린 공고는 아님) */
 fun Job.isInterest() = matchedBy == "기업" || matchedBy == "기관"
@@ -49,7 +57,9 @@ fun List<Job>.applyFilter(f: Filter, starred: Set<String> = emptySet()): List<Jo
             (!f.newOnly || j.isNew) &&
             (!f.juniorOnly || j.isJunior()) &&
             (!f.interestOnly || j.isInterest() || j.key in starred) &&
-            (q.isEmpty() || "${j.title} ${j.company} ${j.location} ${j.career} ${j.empType} ${j.groups.joinToString(" ")} ${j.roles.joinToString(" ")}"
+            (!f.openOnly || j.isOpen() || j.key in starred) &&
+            (f.countries.isEmpty() || j.countries.any { it in f.countries }) &&
+            (q.isEmpty() || "${j.title} ${j.company} ${j.location} ${j.career} ${j.empType} ${j.groups.joinToString(" ")} ${j.roles.joinToString(" ")} ${j.countries.joinToString(" ")}"
                 .lowercase().contains(q))
     }
 }

@@ -1,4 +1,4 @@
-# 매일 08:37(KST) 무렵 채용 공고 수집 → docs/jobs.json 갱신 → 새 공고·☆ 마감 알림(ntfy)
+# 매일 08:37(KST) 무렵 채용 공고 수집 → docs/jobs.json(국내)·docs/jobs-global.json(해외) 갱신 → 새 공고·☆ 마감 알림(ntfy)
 name: 채용 공고 수집
 
 on:
@@ -44,11 +44,18 @@ jobs:
       - name: 수집 + 알림
         run: python -m jobs.main ${{ github.event.schedule == '17 5 * * *' && '--retry' || '' }}
 
+      # 해외 회사 채용 페이지 (해외설정.txt). 실패해도 국내 결과는 저장되도록 따로
+      - name: 해외 공고 수집
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -m jobs.overseas ${{ github.event.schedule == '17 5 * * *' && '--retry' || '' }}
+
       - name: 결과 저장 (commit)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/jobs.json docs/guide.json docs/advice.json output/seen.json
+          [ -f docs/jobs-global.json ] && git add docs/jobs-global.json output/seen-global.json
           [ -f output/notified.json ] && git add output/notified.json
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "공고 갱신 $(date +%F)"

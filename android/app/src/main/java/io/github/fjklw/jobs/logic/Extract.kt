@@ -133,7 +133,7 @@ fun findTerms(text: String): List<String> = TERMS.filter { t ->
 fun parsePosting(text: String): Posting = Posting(extractSections(text), findTerms(text))
 
 /** 'Claude에게 물어보기'로 넘길 질문. 요점이 있으면 함께 붙여 Claude 가 링크를 못 읽어도 답할 수 있게 */
-fun claudePrompt(j: Job, p: Posting?): String = buildString {
+fun claudePrompt(j: Job, p: Posting?, global: Boolean = false): String = if (global) globalPrompt(j) else buildString {
     appendLine("아래 채용 공고에 경력으로 이직 지원하려고 합니다. 공고 기준으로 정리해 주세요.")
     appendLine("1) 필수 스펙과 우대 사항  2) 서류·면접에서 강조할 경험  3) 이 공고에 맞춘 경력기술서·포트폴리오 작성 팁")
     appendLine("4) 예상 면접 질문 5개와 답변 방향  5) 지원 전에 확인할 점")
@@ -155,4 +155,23 @@ fun claudePrompt(j: Job, p: Posting?): String = buildString {
         appendLine()
         appendLine("(링크를 읽을 수 없으면 말씀해 주세요. 공고 본문을 붙여 넣겠습니다.)")
     }
+}.trim()
+
+/** 해외 공고: 영문 원문을 읽고 한국 국적 지원자 기준으로 정리해 달라는 질문 */
+private fun globalPrompt(j: Job): String = buildString {
+    appendLine("아래 해외 채용 공고에 한국 국적의 경력자로 지원하려고 합니다. 링크의 영문 공고를 읽고 한국어로 정리해 주세요.")
+    appendLine("1) 주요 업무·필수 자격·우대 사항 요약  2) 국적·보안인가(ITAR 등)·비자 후원 요건과 한국 국적자가 지원할 수 있는지")
+    appendLine("3) 이 공고에 맞춘 영문 이력서(Resume/CV)에서 강조할 경험과 쓰는 법  4) 예상 면접 질문 5개와 답변 방향")
+    appendLine("5) 지원 전에 확인할 점 (근무지 취업 자격, 이주·연봉 조건 등)")
+    appendLine("방산 공고라면 전 직장 기밀·도면·수치를 쓰지 않고 경험을 보여 주는 방법도 알려 주세요. 제 경력은 이어서 말씀드릴게요.")
+    appendLine()
+    appendLine("회사: ${j.company}")
+    appendLine("공고: ${j.title}")
+    val meta = listOf(j.location, j.career, j.empType).filter { it.isNotBlank() }
+    if (meta.isNotEmpty()) appendLine("조건: ${meta.joinToString(" / ")}")
+    if (j.restrict.isNotEmpty()) appendLine("자동 확인된 요건: ${j.restrict}")
+    if (j.visa.isNotEmpty()) appendLine("비자 후원: ${j.visa}")
+    if (j.url.isNotEmpty()) appendLine("링크: ${j.url}")
+    appendLine()
+    appendLine("(링크를 읽을 수 없으면 말씀해 주세요. 공고 본문을 붙여 넣겠습니다.)")
 }.trim()

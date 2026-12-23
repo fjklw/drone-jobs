@@ -24,10 +24,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fjklw.expo.ui.ExpoScreen
 import io.github.fjklw.expo.ui.AppViewModel as ExpoViewModel
 
-/** 위쪽 탭(박람회 | 채용) + 고른 탭의 화면 */
+/** 위쪽 탭(박람회 | 채용 | 해외) + 고른 탭의 화면 */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(jobs: AppViewModel, expo: ExpoViewModel, requestNotifPermission: () -> Unit) {
+fun HomeScreen(jobs: AppViewModel, global: AppViewModel, expo: ExpoViewModel, requestNotifPermission: () -> Unit) {
     val ctx = LocalContext.current
     val saved by jobs.tab.collectAsStateWithLifecycle()
     val update by jobs.update.collectAsStateWithLifecycle()
@@ -46,6 +46,7 @@ fun HomeScreen(jobs: AppViewModel, expo: ExpoViewModel, requestNotifPermission: 
             when (tab) {
                 Tab.EXPO -> ExpoScreen(expo, requestNotifPermission)
                 Tab.JOBS -> JobsScreen(jobs, requestNotifPermission)
+                Tab.GLOBAL -> JobsScreen(global, requestNotifPermission)
             }
         }
     }
