@@ -33,10 +33,16 @@ WORKDAY_PAGES = 5     # 검색어마다 20건 × 5쪽까지
 _TAG = re.compile(r"<[^>]+>")
 
 
+_BLOCK = re.compile(r"</?(p|div|li|ul|ol|h[1-6]|br|tr|table|section)\b[^>]*>", re.I)
+
+
 def plain(s: str) -> str:
-    """HTML → 한 줄 글 (Greenhouse 본문은 HTML 이 한 번 더 escape 돼 있음)"""
+    """HTML → 글. 문단·목록·제목 경계는 줄바꿈으로 남김 (Greenhouse 본문은 HTML 이 한 번 더 escape 돼 있음)
+    — 'U.S. person' 바로 다음 제목 'Nice to Have' 를 '있으면 좋음'으로 잘못 읽지 않게"""
     s = html.unescape(html.unescape(s or ""))
-    return " ".join(_TAG.sub(" ", s).split())
+    s = _TAG.sub(" ", _BLOCK.sub("\n", s))
+    lines = (" ".join(line.split()) for line in s.splitlines())
+    return "\n".join(line for line in lines if line)
 
 
 def _iso(s: str) -> str:
@@ -133,7 +139,7 @@ def personio(s: requests.Session, slug: str, company: str) -> list[tuple[Job, st
         g = lambda k: (p.findtext(k) or "").strip()
         jid = g("id")
         offices = [g("office")] + [(o.text or "").strip() for o in p.findall("additionalOffices/office")]
-        text = " ".join(plain(d.findtext("value") or "") for d in p.iter("jobDescription"))
+        text = "\n".join(plain(d.findtext("value") or "") for d in p.iter("jobDescription"))
         out.append((Job(
             source="Personio", id=f"{slug}-{jid}", title=g("name"), company=company,
             url=f"https://{slug}.jobs.personio.de/job/{jid}",

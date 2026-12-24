@@ -128,27 +128,28 @@ _REMOTE = re.compile(r"\b(remote|anywhere|home office|homeoffice)\b")
 # ---------------------------------------------------------------- 국적·보안인가·비자
 _NATION = {"germany": "독일", "france": "프랑스", "u.s.": "미국", "us": "미국", "united states": "미국", "american": "미국", "australian": "호주", "australia": "호주",
            "uk": "영국", "united kingdom": "영국", "british": "영국", "japanese": "일본", "taiwanese": "대만", "uae": "아랍에미리트",
-           "eu": "EU", "german": "독일", "french": "프랑스", "canadian": "캐나다", "israeli": "이스라엘", "korean": "한국"}
+           "eu": "EU", "german": "독일", "french": "프랑스", "canadian": "캐나다", "israeli": "이스라엘", "korean": "한국",
+           **{f"{p}ü{i}": "독일" for p in ("", "s") for i in (1, 2, 3)}}      # 독일 보안인가 SÜ1~3
 _NATION_ALT = r"u\.s\.|us|united states|american|australian|australia|uk|united kingdom|british|japanese|taiwanese|uae|eu|german|french|canadian|israeli|korean"
-_CITIZEN = re.compile(rf"(?<![a-z])({_NATION_ALT})\s+(citizen|citizenship|national|person)(?![a-z])"
+_CITIZEN = re.compile(rf"(?<![a-z])({_NATION_ALT})\s+(citizens?|citizenship|nationals?|persons?)(?![a-z])"
                       rf"|(?<![a-z])(citizen|citizenship)\s+of\s+(the\s+)?({_NATION_ALT})(?![a-z])", re.I)
 _PERSON_SET = re.compile(r"\b(must be|requires?|required|be)\b.{0,40}\b(citizen|citizenship)\b|\b(citizen|citizenship)\b.{0,30}\b(is |are )?required\b", re.I)
 _CLEARANCE = re.compile(
     r"(?<!customs )(?<!medical )(?<!ground )\b(security|secret|top secret|ts/sci|sci|nv1|nv2|negative vetting|baseline|"
-    r"sc|dv|developed vetting|government|active|current)\s+(security\s+)?clearance\b"
-    r"|\bclearance\s+(is\s+)?required\b|\b(obtain|maintain|hold)\s+(and\s+(maintain|hold)\s+)?(an?\s+)?(active\s+)?([a-z./ ]{0,30})clearance\b"
-    r"|\bsecurity check \(sc\)|\bsicherheits(ü|ue)berpr(ü|ue)fung", re.I)
+    r"sc|dv|developed vetting|government|active|current)\s+(security\s+)?clearances?\b"
+    r"|\bclearance\s+(is\s+)?required\b|\b(obtain|maintain|hold)\s+(and\s+(maintain|hold)\s+)?(an?\s+|any\s+)?(active\s+|required\s+)?([a-z./ ]{0,30})clearances?\b"
+    r"|\bsecurity check \(sc\)|\bsicherheits(ü|ue)berpr(ü|ue)fung|(?<![a-z0-9])s?(ü|ue)[1-3](?![a-z0-9])", re.I)
 _US_ONLY = re.compile(r"(for candidates seeking to work in (the )?u\.?s\.? offices? only|for (u\.?s\.?|united states)[- ]based "
                       r"(roles|positions|candidates|employees)( only)?|applies (only )?to (u\.?s\.?|united states)[- ]based (roles|positions))"
-                      r".{0,700}", re.I)
-_ALLOWED = re.compile(r"(do not|don't|does not|must) hold citizenship (of|in) (.{0,250}?)(?=,? or if\b|\.\s|$)", re.I)
+                      r"[\s\S]{0,700}", re.I)      # 문단 몇 개에 걸쳐 있음
+_ALLOWED = re.compile(r"(do not|don't|does not|must) hold citizenship (of|in) (.{0,250}?)(?=,? or if\b|\.\s|\n|$)", re.I)
 _ALLOWED_NAMES = {"australia": "호주", "japan": "일본", "new zealand": "뉴질랜드", "switzerland": "스위스",
                   "european union": "EU", "nato": "NATO", "united kingdom": "영국", "canada": "캐나다", "israel": "이스라엘",
                   "korea": "한국", "south korea": "한국", "republic of korea": "한국", "taiwan": "대만", "singapore": "싱가포르"}
 _ALLOWED_WORD = re.compile(r"(?<![a-z])(" + "|".join(sorted(map(re.escape, _ALLOWED_NAMES), key=len, reverse=True)) + r")(?![a-z])", re.I)
-_CLEAR_NATION = re.compile(rf"(?<![a-z])(u\.s\.|us|uk|australian|australia|british|uae|german|germany|french|france)(?![a-z])", re.I)
+_CLEAR_NATION = re.compile(rf"(?<![a-z])(u\.s\.|us|uk|australian|australia|british|uae|german|germany|french|france|s?ü[1-3])(?![a-z0-9])", re.I)
 # 요건이 아니라 '있으면 좋음'인 경우 (바로 뒤에 preferred·a plus 등)
-_NICE = re.compile(r"[^.;\n]{0,40}?\b(preferred|desired|desirable|a plus|nice to have|an advantage|advantageous|bonus|helpful|beneficial)\b"
+_NICE = re.compile(r"[^.;\n]{0,40}?\b(preferred|desired|desirable|a plus|nice to have|an advantage|advantageous|bonus|helpful|beneficial|von vorteil|wünschenswert|ein plus)\b"
                    r"(?!\s*(:|qualifications|requirements|skills|experience|education|attributes))", re.I)   # 'PREFERRED QUALIFICATIONS' 제목은 아님
 _VISA_NO = re.compile(r"\b(not|unable to|cannot|can't|won't|will not|do not|does not|no)\s+(be able to\s+|currently\s+|offer(ing)?\s+|provide\s+)?"
                       r"(visa\s+|immigration\s+)?sponsor(ship)?\b|\bwithout\s+(the\s+need\s+for\s+)?(visa\s+)?sponsorship\b", re.I)

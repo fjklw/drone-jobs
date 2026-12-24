@@ -6,6 +6,7 @@ import unittest
 from datetime import date, datetime
 from pathlib import Path
 
+from jobs.sources.ats import plain
 from jobs import config, export_json, overseas
 from jobs.models import Job
 
@@ -44,6 +45,20 @@ class Restriction(unittest.TestCase):
         self.assertEqual(self.r("Must be a U.S. Person (U.S. Citizen or Permanent Resident)."), "미국 국적 필요")
         self.assertEqual(self.r("Eligible to obtain and maintain an active U.S. Secret security clearance."), "미국 보안인가 필요")
         self.assertEqual(self.r("US Citizenship is required. Active U.S. Top Secret SCI clearance."), "미국 국적·보안인가 필요")
+
+    def test_plural_and_german(self):
+        self.assertEqual(self.r("Applicants must be U.S. persons as defined by ITAR."), "미국 국적 필요")
+        self.assertEqual(self.r("Ability to obtain and hold any required TS/SCI security clearances"), "보안인가 필요")
+        self.assertEqual(self.r("Eligibility for SÜ2 clearance and a valid German work permit"), "독일 보안인가 필요")
+        self.assertEqual(self.r("Eine Ü2 ist von Vorteil"), "")
+
+    def test_heading_after_requirement(self):
+        # 줄바꿈 다음 제목 'Nice to Have' 는 앞 문장을 '있으면 좋음'으로 만들지 않음
+        text = plain("<ul><li>Eligibility to work with export-controlled data as a U.S. person</li></ul>"
+                     "<h3>Nice to Have</h3><p>Rust</p>")
+        self.assertEqual(self.r(text), "미국 국적 필요")
+        # 다른 목록 항목의 'citizen' 과 엮지 않음
+        self.assertEqual(self.r(plain("<li>You must be enrolled</li><li>Valid work permit (citizenship or visa)</li>")), "")
 
     def test_other_countries(self):
         self.assertEqual(self.r("Ability to obtain and maintain an Australian Government NV2 security clearance."), "호주 보안인가 필요")
