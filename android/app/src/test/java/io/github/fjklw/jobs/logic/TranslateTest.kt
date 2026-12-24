@@ -69,4 +69,26 @@ class TranslateTest {
         val byEn = plan(rows, emptyMap(), AlertRule(words = "autonomy"), state, LocalDate.of(2026, 12, 24), global = true, ko = ko)
         assertEquals(1, byEn.notices.size)
     }
+
+    @Test fun `직무 용어집 제목`() {
+        assertEquals("현장 배치 엔지니어", glossaryTitle("Forward Deployed Engineer"))
+        assertEquals("시니어 미션 소프트웨어 엔지니어", glossaryTitle("Senior Mission Software Engineer"))
+        assertEquals("GNC 엔지니어 II", glossaryTitle("GNC Engineer II"))
+        assertEquals("엔지니어링 디렉터", glossaryTitle("Director of Engineering"))
+        assertEquals("공급망 매니저, 추진", glossaryTitle("Supply Chain Manager, Propulsion"))
+        assertEquals("비행 시험 엔지니어 - 대드론", glossaryTitle("Flight Test Engineer - Counter-UAS"))
+        assertNull(glossaryTitle("Senior Wastewater Technician"))        // 모르는 낱말 → 기계 번역
+        assertEquals("드론 구조 엔지니어", glossaryTitle("无人机结构工程师"))
+        assertEquals("시니어" to "Wastewater Technician", splitLevel("Senior Wastewater Technician"))
+        assertEquals(null to "Wastewater Technician", splitLevel("Wastewater Technician"))
+    }
+
+    @Test fun `중국어 직무 용어집`() {
+        assertEquals("하드웨어 엔지니어", glossaryTitle("硬件工程师"))
+        assertEquals("납품 운영·유지보수 엔지니어", glossaryTitle("交付运维工程师"))
+        assertEquals("드론 구조 엔지니어 (2027년 졸업 신입 공채)", glossaryTitle("无人机结构工程师（2027届校招）"))
+        assertEquals("제품 매니저 (대드론 분야)", glossaryTitle("产品经理（反无方向）"))
+        assertEquals("AI 알고리즘 엔지니어", glossaryTitle("AI算法工程师"))
+        assertNull(glossaryTitle("本体引擎工程师"))       // 모르는 낱말 → 기계 번역
+    }
 }

@@ -54,6 +54,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 휴대폰은 ARM 뿐 — 번역 엔진(libtranslate_jni.so, CPU 종류마다 12~17MB)을 x86 용까지 넣지 않게
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
         debug {

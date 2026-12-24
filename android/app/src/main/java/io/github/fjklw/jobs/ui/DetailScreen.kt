@@ -208,7 +208,8 @@ private fun GlobalBodyCard(j: Job, t: DetailTranslation) {
                 }
                 b.lines.forEachIndexed { i, l ->
                     val text = if (translated) ko.getOrNull(i) ?: l else l
-                    val head = l.length <= 60 && !l.startsWith("•") && (l.endsWith(":") || l.endsWith("：") || l == l.uppercase() && l.any { it.isLetter() })
+                    val head = l.length <= 60 && !l.startsWith("•") &&
+                        (l.endsWith(":") || l.endsWith("：") || l.any { it in 'A'..'Z' } && l.none { it in 'a'..'z' || it.code >= 0x2E80 })
                     Text(text, fontSize = 14.sp, lineHeight = 21.sp,
                         fontWeight = if (head) FontWeight.Bold else FontWeight.Normal,
                         color = if (translated && ko.getOrNull(i) == null) X.c.muted else MaterialTheme.colorScheme.onSurface,

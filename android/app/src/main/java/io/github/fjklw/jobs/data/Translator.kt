@@ -8,7 +8,9 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
+import io.github.fjklw.jobs.logic.glossaryTitle
 import io.github.fjklw.jobs.logic.sourceLang
+import io.github.fjklw.jobs.logic.splitLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job as CJob
@@ -109,6 +111,7 @@ class Translator(context: Context) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            android.util.Log.w("Translator", "model download failed (wifiOnly=$wifiOnly)", e)
             // Wi-Fi 조건으로 받다가 실패한 것은 '기다리는 중'으로 둔다 (설정의 '지금 받기'로 바로 받을 수 있음)
             _status.update {
                 if (wifiOnly) it.copy(waitingWifi = true)
@@ -131,8 +134,27 @@ class Translator(context: Context) {
         }
     }
 
-    /** 이 목록에 필요한 언어 (zh·de 는 그런 제목이 있을 때만) */
-    fun langsFor(texts: Collection<String>): Set<String> = texts.mapNotNull { sourceLang(it) }.toSet()
+    /** 제목 하나: 용어집으로 되면 그것, 아니면 직급 낱말만 용어집 + 나머지 기계 번역. 못 하면 null */
+    suspend fun translateTitle(title: String): String? {
+        glossaryTitle(title)?.let { return it }
+        val (level, rest) = splitLevel(title)
+        val body = translate(rest) ?: return null
+        return if (level != null) "$level $body" else body
+    }
+
+    /**
+     * 이 목록에 필요한 언어 모델. 영어는 늘, 중국어는 한 건이라도 있으면, 독일어·프랑스어는 10건 이상일 때만
+     * (몇 건 때문에 30MB 씩 더 받지 않게 — 그런 제목은 원문 그대로)
+     */
+    fun langsFor(texts: Collection<String>): Set<String> {
+        val n = texts.mapNotNull { sourceLang(it) }.groupingBy { it }.eachCount()
+        return buildSet {
+            add("en")
+            if ((n["zh"] ?: 0) > 0) add("zh")
+            if ((n["de"] ?: 0) >= 10) add("de")
+            if ((n["fr"] ?: 0) >= 10) add("fr")
+        }
+    }
 
     /**
      * 목록 제목을 뒤에서 차례로 번역 (이미 번역한 것은 건너뜀). 순서 = 화면에 먼저 보이는 순.
@@ -143,15 +165,19 @@ class Translator(context: Context) {
         if (!_status.value.enabled) return
         titleJob?.cancel()
         titleJob = scope.launch {
-            val langs = langsFor(order)
-            if (!download(langs, wifiOnly = true)) return@launch
+            // 1) 용어집으로 되는 제목은 모델 없이 바로 (전에 기계 번역해 둔 것도 용어집이 우선)
+            val gl = order.distinct().mapNotNull { t -> glossaryTitle(t)?.let { t to it } }.toMap()
+            if (gl.isNotEmpty()) _titles.update { it + gl }
+            // 2) 나머지는 언어 모델을 받은 뒤 기계 번역
+            val langs = langsFor(order.filter { it !in _titles.value })
+            if (!download(langs, wifiOnly = true)) { save(order.toSet()); return@launch }
             val known = _titles.value
-            val todo = order.distinct().filter { it !in known && sourceLang(it) != null }
+            val todo = order.distinct().filter { it !in known && sourceLang(it) in langs }
             _status.update { it.copy(done = 0, total = todo.size) }
             val fresh = HashMap<String, String>()
             todo.forEachIndexed { i, t ->
                 if (!_status.value.enabled) return@launch
-                translate(t)?.let { fresh[t] = it }
+                translateTitle(t)?.let { fresh[t] = it }
                 if ((i + 1) % 25 == 0 || i == todo.lastIndex) {
                     _titles.update { it + fresh }
                     fresh.clear()
@@ -166,7 +192,7 @@ class Translator(context: Context) {
     /** 모델을 지금 받기 (모바일 데이터 포함). 받은 뒤 제목 번역 다시 시작 */
     fun downloadNow() {
         scope.launch {
-            val langs = langsFor(pending).ifEmpty { setOf("en") }
+            val langs = langsFor(pending.filter { it !in _titles.value })
             titleJob?.cancel()
             if (download(langs, wifiOnly = false) && pending.isNotEmpty()) translateTitles(pending)
         }
