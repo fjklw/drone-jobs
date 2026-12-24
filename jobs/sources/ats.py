@@ -85,7 +85,7 @@ def greenhouse(s: requests.Session, slug: str, company: str) -> list[tuple[Job, 
             posted=_iso(x.get("first_published") or x.get("updated_at") or ""),
             end=deadline, end_text="" if deadline else "상시",
             location=((x.get("location") or {}).get("name") or "").strip(),
-            sector=depts,
+            sector=depts, api=f"greenhouse:{slug}:{x['id']}",
         ), plain(x.get("content") or "")))
     return out
 
@@ -108,6 +108,7 @@ def lever(s: requests.Session, slug: str, company: str) -> list[tuple[Job, str]]
             end_text="상시", location=loc, emp_type=_emp(cat.get("commitment") or ""),
             sector=" / ".join(v for v in (cat.get("department"), cat.get("team")) if v),
             countries=[x["country"]] if x.get("country") else [],     # ISO 코드 → overseas.py 가 한글로
+            api=f"lever:{slug}:{x['id']}",
         ), text))
     return out
 
@@ -127,7 +128,7 @@ def ashby(s: requests.Session, slug: str, company: str) -> list[tuple[Job, str]]
             posted=_iso(x.get("publishedAt") or ""), end_text="상시",
             location="; ".join(dict.fromkeys(l for l in locs if l)), emp_type=_emp(x.get("employmentType") or ""),
             sector=" / ".join(v for v in (x.get("department"), x.get("team")) if v),
-            countries=[addr] if addr else [],
+            countries=[addr] if addr else [], api=f"ashby:{slug}:{x['id']}",
         ), x.get("descriptionPlain") or plain(x.get("descriptionHtml") or "")))
     return out
 
@@ -148,7 +149,7 @@ def personio(s: requests.Session, slug: str, company: str) -> list[tuple[Job, st
             posted=_iso(g("createdAt")), end_text="상시",
             location="; ".join(dict.fromkeys(o for o in offices if o)),
             emp_type=_emp(f"{g('employmentType')} {g('schedule')}"),
-            sector=g("department"),
+            sector=g("department"), api=f"personio:{slug}:{jid}",
         ), text))
     return out
 
@@ -259,7 +260,7 @@ def feishu(s: requests.Session, host: str, company: str) -> list[tuple[Job, str]
                 end_text="상시", location="; ".join(dict.fromkeys(c for c in cities if c)),
                 emp_type=_cn_emp(rt.get("name") or ""),     # job_category 는 '智能制造' 같은 업종이라 직무 판정에 안 씀
                 career="신입" if kind == "校招" else "인턴" if kind == "实习" else "",
-                countries=["CN"],
+                countries=["CN"], api=f"feishu:{host}:{x['id']}",
             ), "\n".join(v for v in (x.get("description"), x.get("requirement")) if v)))
         offset += 100
         if not rows or offset >= (d.get("count") or 0):
@@ -288,7 +289,7 @@ def zhiye(s: requests.Session, org: str, company: str) -> list[tuple[Job, str]]:
                 end=_iso(x.get("EndTime") or "").replace("0001-01-01", ""), end_text="상시",
                 location="; ".join(dict.fromkeys(_cn_city(n) for n in x.get("LocNames") or [] if n)),
                 emp_type=_cn_emp(x.get("Kind") or ""), sector=x.get("Category") or "",
-                career="신입" if campus else "", countries=["CN"],
+                career="신입" if campus else "", countries=["CN"], api=f"zhiye:{org}:{x['Id']}",
             ), "\n".join(v for v in (x.get("Duty"), x.get("Require")) if v)))
         page += 1
         if not rows or page * 100 >= (d.get("Count") or 0):

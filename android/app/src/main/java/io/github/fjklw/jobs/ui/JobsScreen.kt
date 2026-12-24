@@ -78,6 +78,7 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
 
     val guide by vm.guide.collectAsStateWithLifecycle()
     val advice by vm.advice.collectAsStateWithLifecycle()
+    val ko by vm.titlesKo.collectAsStateWithLifecycle()
 
     if (ui.settings) {
         BackHandler { vm.showSettings(false) }
@@ -90,7 +91,8 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         if (j != null) {
             BackHandler { vm.openDetail(null) }
             DetailScreen(j, vm.today, key in prefs.starred, advice[key], guide, vm::posting, onStar = { star(j) }, onBack = { vm.openDetail(null) },
-                global = vm.market.global)
+                global = vm.market.global,
+                translation = if (vm.market.global) DetailTranslation(ko[j.title], vm::globalBody, vm::translate, vm.translateStatus, vm::downloadModels) else null)
             return
         }
     }
@@ -100,8 +102,10 @@ fun JobsScreen(vm: AppViewModel, requestNotifPermission: () -> Unit) {
         return
     }
 
-    val env = CardEnv(vm.today, prefs.starred, data.all, star) { j: Job -> vm.openDetail(j.key) }
-    val rows = remember(data.live, ui.filter, prefs.starred.keys) { data.live.applyFilter(ui.filter, prefs.starred.keys) }
+    val env = CardEnv(vm.today, prefs.starred, data.all, star, { j: Job -> vm.openDetail(j.key) }, ko)
+    val rows = remember(data.live, ui.filter, prefs.starred.keys, ko) {
+        data.live.applyFilter(ui.filter, prefs.starred.keys) { j -> ko[j.title].orEmpty() }
+    }
     val openGroups = remember { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     LaunchedEffect(ui.view) { listState.scrollToItem(0) }

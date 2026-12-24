@@ -177,7 +177,8 @@ def carry_over(jobs: list[Job], tally: Tally, today: date, app_data: Path | None
                 emp_type=r.get("empType", ""), matched_by=r.get("matchedBy", ""),
                 groups=r.get("groups", []), roles=r.get("roles", []),
                 alt=[dict(a) for a in r.get("alt", [])], last_seen=last,
-                countries=r.get("countries", []), restrict=r.get("restrict", ""), visa=r.get("visa", ""))
+                countries=r.get("countries", []), restrict=r.get("restrict", ""), visa=r.get("visa", ""),
+                api=r.get("api", ""))
         jobs.append(j)
         by_name[k] = j
         tally.carried[src] = tally.carried.get(src, 0) + 1

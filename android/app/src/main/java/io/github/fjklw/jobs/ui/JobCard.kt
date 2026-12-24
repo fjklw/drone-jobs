@@ -46,7 +46,7 @@ import io.github.fjklw.jobs.ui.theme.X
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -> Unit, onOpen: () -> Unit,
-            modifier: Modifier = Modifier) {
+            modifier: Modifier = Modifier, ko: String? = null) {
     val ctx = LocalContext.current
     val past = j.isPast(today)
     Surface(
@@ -65,11 +65,13 @@ fun JobCard(j: Job, today: String, starred: Boolean, gone: Boolean, onStar: () -
                     if (gone) Badge("목록에서 사라짐", X.c.on, X.c.onSoft, Modifier.padding(start = 6.dp))
                 }
                 Text(
-                    j.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp,
+                    ko ?: j.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (past) TextDecoration.LineThrough else null,
                     modifier = Modifier.padding(top = 1.dp),
                 )
+                // 기계 번역이라 원문 제목을 작게 같이
+                if (ko != null && ko != j.title) Text(j.title, fontSize = 12.sp, lineHeight = 16.sp, color = X.c.muted)
                 val meta = listOf(shortLocation(j), j.career, j.edu, j.empType, if (j.end.isNotEmpty()) "~${md(j.end)}" else "",
                     j.source.takeIf { it != j.company }.orEmpty())
                     .filter { it.isNotBlank() }.distinct().joinToString(" · ")

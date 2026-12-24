@@ -14,7 +14,9 @@ import io.github.fjklw.jobs.data.JobsFile
 import io.github.fjklw.jobs.data.Market
 import io.github.fjklw.jobs.data.UpdateCache
 import io.github.fjklw.jobs.data.UpdateChecker
+import io.github.fjklw.jobs.data.Translator
 import io.github.fjklw.jobs.data.UserPrefs
+import io.github.fjklw.jobs.logic.latestFirst
 import io.github.fjklw.jobs.logic.AlertRule
 import io.github.fjklw.jobs.logic.Filter
 import io.github.fjklw.jobs.logic.isPast
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -122,7 +125,23 @@ open class AppViewModel(app: Application, val market: Market) : AndroidViewModel
             it.copy(file = f, all = f.jobs.associateBy { j -> j.key }, live = f.jobs.filter { j -> !j.isPast(today) },
                 loading = false)
         }
+        // 해외: 제목을 화면 순서(최신순)대로 뒤에서 번역
+        if (market.global) c.translator.translateTitles(_data.value.live.latestFirst().map { it.title })
     }
+
+    // ---------------------------------------------------------------- 번역 (해외 탭만)
+    /** 원문 제목 → 한국어. 국내 탭은 늘 빈 것 */
+    val titlesKo: StateFlow<Map<String, String>> =
+        if (market.global) c.translator.titles.combine(c.translator.status) { m, s -> if (s.enabled) m else emptyMap() }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+        else MutableStateFlow(emptyMap())
+    val translateStatus: StateFlow<Translator.Status> = c.translator.status
+
+    /** 해외 공고 본문 줄 목록 (회사 채용 페이지에서). 받을 곳을 모르면 null, 실패하면 예외 */
+    suspend fun globalBody(j: Job): List<String>? = if (j.api.isEmpty()) null else c.posting.globalBody(j.api)
+    suspend fun translate(text: String): String? = c.translator.translate(text)
+    fun setTranslate(on: Boolean) = c.translator.setEnabled(on)
+    fun downloadModels() = c.translator.downloadNow()
 
     fun refresh() {
         viewModelScope.launch {

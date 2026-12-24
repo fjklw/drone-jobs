@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.mlkit.translate)      // 해외 공고 제목·본문 기기 안 번역 (언어 모델은 처음 한 번 받음)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

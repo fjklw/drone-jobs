@@ -48,8 +48,9 @@ fun Job.isOpen() = restrict.isEmpty()
 /** 검색설정.txt 에 적어 둔 기업·기관의 공고 (검색어로만 걸린 공고는 아님) */
 fun Job.isInterest() = matchedBy == "기업" || matchedBy == "기관"
 
-/** @param starred ☆ 한 공고는 '관심 기업만'에서도 숨기지 않는다 */
-fun List<Job>.applyFilter(f: Filter, starred: Set<String> = emptySet()): List<Job> {
+/** @param starred ☆ 한 공고는 '관심 기업만'에서도 숨기지 않는다
+ *  @param extra 검색에 같이 볼 글 (해외: 한국어로 번역한 제목) */
+fun List<Job>.applyFilter(f: Filter, starred: Set<String> = emptySet(), extra: (Job) -> String = { "" }): List<Job> {
     val q = f.query.trim().lowercase()
     return filter { j ->
         (f.groups.isEmpty() || j.groups.any { it in f.groups }) &&
@@ -59,7 +60,7 @@ fun List<Job>.applyFilter(f: Filter, starred: Set<String> = emptySet()): List<Jo
             (!f.interestOnly || j.isInterest() || j.key in starred) &&
             (!f.openOnly || j.isOpen() || j.key in starred) &&
             (f.countries.isEmpty() || j.countries.any { it in f.countries }) &&
-            (q.isEmpty() || "${j.title} ${j.company} ${j.location} ${j.career} ${j.empType} ${j.groups.joinToString(" ")} ${j.roles.joinToString(" ")} ${j.countries.joinToString(" ")}"
+            (q.isEmpty() || "${j.title} ${j.company} ${j.location} ${j.career} ${j.empType} ${j.groups.joinToString(" ")} ${j.roles.joinToString(" ")} ${j.countries.joinToString(" ")} ${extra(j)}"
                 .lowercase().contains(q))
     }
 }

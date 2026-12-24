@@ -11,6 +11,7 @@ import io.github.fjklw.jobs.data.JobRepository
 import io.github.fjklw.jobs.data.Market
 import io.github.fjklw.jobs.data.PostingFetcher
 import io.github.fjklw.jobs.data.PrefsStore
+import io.github.fjklw.jobs.data.Translator
 import io.github.fjklw.jobs.work.DailyCheckWorker
 import io.github.fjklw.jobs.work.Notifier
 
@@ -23,6 +24,7 @@ class AppContainer(context: Context) {
     // 해외 탭: 데이터 파일과 ☆·알림 설정을 따로
     val globalJobs = JobRepository(context.filesDir, Market.GLOBAL)
     val globalPrefs = PrefsStore(context, Market.GLOBAL.prefix)
+    val translator = Translator(context)     // 해외 공고 한국어 번역 (기기 안)
 
     fun jobs(m: Market) = if (m.global) globalJobs else jobs
     fun prefs(m: Market) = if (m.global) globalPrefs else prefs

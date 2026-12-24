@@ -35,6 +35,7 @@ def row(j: Job, first: str, today: str, guide: str = "") -> dict:
         **({"countries": j.countries} if j.countries else {}),
         **({"restrict": j.restrict} if j.restrict else {}),
         **({"visa": j.visa} if j.visa else {}),
+        **({"api": j.api} if j.api else {}),
     }
 
 

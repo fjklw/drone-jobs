@@ -26,14 +26,14 @@ data class AlertRule(
     val narrowed get() = groups.isNotEmpty() || roles.isNotEmpty() || wordList.isNotEmpty() || juniorOnly
 
     /** jobs/notify.py wanted() 와 같은 규칙 (+ 신입 가능만) */
-    fun matches(j: Job): Boolean {
+    fun matches(j: Job, extra: String = ""): Boolean {
         if (groups.isNotEmpty() && j.groups.none { it in groups }) return false
         if (roles.isNotEmpty() && j.roles.none { it in roles }) return false
         if (juniorOnly && !j.isJunior()) return false
         if (openOnly && !j.isOpen()) return false
         val ws = wordList
         if (ws.isNotEmpty()) {
-            val text = "${j.title} ${j.company}".lowercase()
+            val text = "${j.title} ${j.company} $extra".lowercase()
             if (ws.none { it in text }) return false
         }
         return true
@@ -62,6 +62,7 @@ fun deadlineText(j: Job): String =
  * @param rows   이번에 받은 전체 공고
  * @param state  지난번까지의 기록 (본 것·보낸 것)
  * @param global 해외 공고 (알림 제목에 '해외'를 붙이고, 누르면 해외 탭으로)
+ * @param ko     해외: 원문 제목 → 한국어 번역 (알림 글은 한국어로, 검색어는 원문·번역 둘 다에서 찾음)
  * @return 보낼 알림 + 저장할 새 기록 (알림을 실제로 보낸 뒤 next 를 저장)
  */
 fun plan(
@@ -71,7 +72,9 @@ fun plan(
     state: CheckState,
     today: LocalDate,
     global: Boolean = false,
+    ko: Map<String, String> = emptyMap(),
 ): PlanResult {
+    fun shown(j: Job) = ko[j.title] ?: j.title
     val t = today.toString()
     val byKey = rows.associateBy { it.key }
     val out = mutableListOf<Notice>()
@@ -83,7 +86,7 @@ fun plan(
         val id = "$key|d$REMIND_DAYS"
         if (left !in 0..REMIND_DAYS || id in state.sent) continue
         val whenStr = if (left == 0) "오늘 마감" else "마감 D-$left"
-        val lines = mutableListOf(j.title)
+        val lines = mutableListOf(shown(j))
         if (key !in byKey) lines += "(목록에서 사라졌습니다 — 조기 마감됐을 수 있음)"
         out += Notice(listOf(id), NoticeKind.DEADLINE, "[$whenStr] ${j.company}", lines, key, j.url, global)
     }
@@ -91,10 +94,10 @@ fun plan(
     // 2) 새 공고: 이 폰이 처음 보는 것. 설치 직후 첫 목록(seeded=false)은 알리지 않음
     if (state.seeded && rule.enabled) {
         val fresh = rows.filter { j ->
-            j.key !in state.seen && !j.isPast(t) && rule.matches(j) && "${j.key}|new" !in state.sent
+            j.key !in state.seen && !j.isPast(t) && rule.matches(j, ko[j.title].orEmpty()) && "${j.key}|new" !in state.sent
         }.sortedBy { it.end.ifEmpty { "9999" } }
         if (fresh.isNotEmpty()) {
-            val lines = fresh.take(MAX_LIST).map { j -> "• ${j.company} — ${j.title} (${deadlineText(j)})" }.toMutableList()
+            val lines = fresh.take(MAX_LIST).map { j -> "• ${j.company} — ${shown(j)} (${deadlineText(j)})" }.toMutableList()
             if (fresh.size > MAX_LIST) lines += "…외 ${fresh.size - MAX_LIST}건"
             val title = if (global) "새 해외 채용 공고 ${fresh.size}건" else "새 채용 공고 ${fresh.size}건"
             out += Notice(fresh.map { "${it.key}|new" }, NoticeKind.NEW_JOBS, title, lines, global = global)

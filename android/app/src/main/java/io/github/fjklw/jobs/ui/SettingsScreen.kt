@@ -54,6 +54,7 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
     var updMsg by remember { mutableStateOf("") }
     val rule = prefs.alert
     val global = vm.market.global
+    val tr by vm.translateStatus.collectAsStateWithLifecycle()
     var words by remember { mutableStateOf(rule.words) }
     var wordsLoaded by remember { mutableStateOf(rule.words.isNotEmpty()) }
     // 저장값이 늦게 도착하는 경우(화면을 막 연 직후) 한 번만 채움
@@ -123,7 +124,25 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
             Note("알림이 늦거나 안 오면: 휴대폰 설정 → 애플리케이션 → 일정달력 → 배터리 → '제한 없음'으로 바꿔 주세요.")
 
             if (global) {
-                Section("공고 데이터", "해외 드론·방산·항공우주 회사의 공식 채용 페이지(Greenhouse·Lever·Ashby·Personio·Workday)에서 매일 오전 9시 무렵 수집")
+                Section("자동 번역", "해외 공고 제목과 상세 화면의 본문을 한국어로 바꿔 보여 줍니다. 번역은 이 휴대폰 안에서 하며(Google ML Kit), 언어 모델만 처음 한 번 받습니다(언어마다 약 30MB).")
+                CheckLine("제목·본문을 한국어로 번역", tr.enabled, null) { vm.setTranslate(!tr.enabled) }
+                if (tr.enabled) {
+                    val names = mapOf("en" to "영어", "zh" to "중국어", "de" to "독일어", "fr" to "프랑스어")
+                    val got = tr.models.mapNotNull { names[it] }
+                    Line("번역 모델", when {
+                        tr.downloading && !tr.waitingWifi -> "받는 중…"
+                        tr.ready -> "받음 (${got.joinToString("·")} → 한국어)"
+                        tr.waitingWifi -> "Wi-Fi 연결을 기다리는 중"
+                        else -> "아직 안 받음"
+                    })
+                    if (tr.ready && tr.total > 0) Line("제목 번역", if (tr.done < tr.total) "${tr.done} / ${tr.total}" else "완료 (${tr.total}건)")
+                    if (!tr.ready && !(tr.downloading && !tr.waitingWifi)) {
+                        OutlinedButton(onClick = { vm.downloadModels() }) { Text("지금 받기 (모바일 데이터도 사용)") }
+                    }
+                    tr.error?.let { Text(it, fontSize = 13.sp, color = X.c.warn) }
+                    Note("기계 번역이라 직무 용어가 어색할 수 있어 원문 제목을 같이 보여 줍니다. 상세 화면의 '원문 보기'로 바꿔 볼 수 있습니다.")
+                }
+                Section("공고 데이터", "해외 드론·방산·항공우주 회사의 공식 채용 페이지(Greenhouse·Lever·Ashby·Personio·飞书招聘·北森)에서 매일 오전 9시 무렵 수집")
             } else {
                 Section("공고 데이터", "사람인·잡코리아·잡알리오(공공기관)·회사 채용 사이트에서 매일 오전 9시 무렵 수집")
             }
@@ -151,7 +170,8 @@ fun SettingsScreen(vm: AppViewModel, notifOk: Boolean, onBack: () -> Unit) {
                 }
             }) { Text("업데이트 확인") }
             if (updMsg.isNotEmpty()) Text(updMsg, fontSize = 13.sp, color = X.c.muted)
-            Note("이 앱은 ☆·알림 조건을 이 휴대폰에만 저장하며, 어떤 정보도 서버로 보내지 않습니다.")
+            Note(if (global) "이 앱은 ☆·알림 조건을 이 휴대폰에만 저장하며, 어떤 정보도 서버로 보내지 않습니다. 공고 본문은 상세 화면을 열 때 휴대폰이 그 회사 채용 페이지에서 직접 받고, 번역 모델은 Google 에서 받습니다."
+                 else "이 앱은 ☆·알림 조건을 이 휴대폰에만 저장하며, 어떤 정보도 서버로 보내지 않습니다.")
         }
     }
 }

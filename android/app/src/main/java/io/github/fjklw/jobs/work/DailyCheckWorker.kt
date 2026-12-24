@@ -46,7 +46,8 @@ class DailyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
         val today = LocalDate.now()
         val (user, state) = store.snapshot()
-        val result = plan(data.jobs, user.starred, user.alert, state, today, global = m.global)
+        val ko = if (m.global) c.translator.savedTitles() else emptyMap()
+        val result = plan(data.jobs, user.starred, user.alert, state, today, global = m.global, ko = ko)
         var next = result.next
         var posted = 0
         for (n in result.notices) {

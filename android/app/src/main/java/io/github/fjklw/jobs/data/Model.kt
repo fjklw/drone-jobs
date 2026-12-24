@@ -43,6 +43,7 @@ data class Job(
     val countries: List<String> = emptyList(),   // 근무 국가 (한글). '원격' 포함 가능
     val restrict: String = "",     // 국적·보안인가 요건 (예: "미국 국적·보안인가 필요"), "" = 본문에 없음
     val visa: String = "",         // 비자 후원: "지원" / "안 함" / "" (언급 없음)
+    val api: String = "",          // 본문을 받을 곳 "종류:회사:공고번호" (상세 화면 번역용)
 )
 
 /** 국내 채용 / 해외 채용 — 데이터 파일·저장 설정·화면 문구가 다름 */

@@ -29,6 +29,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import io.github.fjklw.jobs.data.Advice
 import io.github.fjklw.jobs.data.GuideFile
 import io.github.fjklw.jobs.data.Job
+import io.github.fjklw.jobs.data.Translator
 import io.github.fjklw.jobs.logic.Posting
 import io.github.fjklw.jobs.logic.claudePrompt
 import io.github.fjklw.jobs.logic.md
@@ -52,6 +60,7 @@ fun DetailScreen(
     loadPosting: suspend (Job) -> Posting?,
     onStar: () -> Unit, onBack: () -> Unit,
     global: Boolean = false,
+    translation: DetailTranslation? = null,
 ) {
     val ctx = LocalContext.current
     val posting by produceState<PostingState>(PostingState.Loading, j.key) {
@@ -73,7 +82,9 @@ fun DetailScreen(
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             // 공고 요약
             Text(j.company, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = X.c.muted)
-            Text(j.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, modifier = Modifier.padding(top = 2.dp))
+            val koTitle = translation?.title?.takeIf { it != j.title }
+            Text(koTitle ?: j.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, modifier = Modifier.padding(top = 2.dp))
+            if (koTitle != null) Text(j.title, fontSize = 13.sp, color = X.c.muted, lineHeight = 18.sp)
             val meta = listOf(if (j.countries.isNotEmpty()) j.countries.joinToString("·") else "", j.location, j.career, j.edu, j.empType,
                 if (j.end.isNotEmpty()) "~${md(j.end)}" else j.endText, j.source.takeIf { it != j.company }.orEmpty())
                 .filter { it.isNotBlank() }.distinct().joinToString(" · ")
@@ -101,7 +112,8 @@ fun DetailScreen(
 
             Text("이 공고 준비 포인트", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             if (advice != null) AdviceCard(advice)
-            if (global) Note("해외 공고는 앱이 본문을 읽지 않습니다. 원문(영문)에서 업무·자격 요건을 확인하거나 아래 'Claude에게 물어보기'로 한국어 요약을 받으세요.")
+            if (translation != null) GlobalBodyCard(j, translation)
+            else if (global) Note("이 공고는 앱이 본문을 받지 못합니다. 원문에서 업무·자격 요건을 확인하거나 아래 'Claude에게 물어보기'로 한국어 요약을 받으세요.")
             else PostingCard(posting)
             OutlinedButton(
                 onClick = { askClaude(ctx, claudePrompt(j, (posting as? PostingState.Done)?.p, global)) },
@@ -130,6 +142,79 @@ fun DetailScreen(
             }
             Text("요령은 공개 자료를 바탕으로 정리한 참고용입니다. 지원 조건과 일정은 반드시 공고 원문으로 확인하세요.",
                 fontSize = 12.sp, color = X.c.muted, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 16.dp))
+        }
+    }
+}
+
+/** 해외 공고 상세의 번역에 필요한 것 (AppViewModel 해외 탭이 넘김) */
+class DetailTranslation(
+    val title: String?,                                   // 번역해 둔 제목 (없으면 null)
+    val loadBody: suspend (Job) -> List<String>?,          // 본문 줄 목록 (받을 곳을 모르면 null)
+    val translate: suspend (String) -> String?,           // 한 줄 번역 (꺼짐·모델 없음이면 null)
+    val status: StateFlow<Translator.Status>,
+    val download: () -> Unit,
+)
+
+private sealed interface BodyState {
+    data object Loading : BodyState
+    data object NotSupported : BodyState
+    data object Failed : BodyState
+    data class Done(val lines: List<String>) : BodyState
+}
+
+/** 해외 공고 본문: 회사 채용 페이지에서 받아 줄마다 한국어로 번역 (원문 보기로 바꿀 수 있음) */
+@Composable
+private fun GlobalBodyCard(j: Job, t: DetailTranslation) {
+    val body by produceState<BodyState>(BodyState.Loading, j.key) {
+        value = try {
+            t.loadBody(j)?.takeIf { it.isNotEmpty() }?.let { BodyState.Done(it) } ?: BodyState.NotSupported
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            BodyState.Failed
+        }
+    }
+    val st by t.status.collectAsState()
+    val lines = (body as? BodyState.Done)?.lines.orEmpty()
+    val ko = remember(j.key) { mutableStateListOf<String?>() }
+    var showOriginal by remember(j.key) { mutableStateOf(false) }
+    val canTranslate = st.enabled && st.ready
+    LaunchedEffect(lines, canTranslate, st.models) {
+        if (!canTranslate || lines.isEmpty()) return@LaunchedEffect
+        if (ko.size != lines.size) { ko.clear(); repeat(lines.size) { ko.add(null) } }
+        lines.forEachIndexed { i, l -> if (ko[i] == null) ko[i] = t.translate(l) ?: l }
+    }
+    when (val b = body) {
+        BodyState.Loading -> Note("공고 본문을 받는 중…")
+        BodyState.NotSupported -> Note("이 공고는 앱이 본문을 받지 못합니다. 원문에서 업무·자격 요건을 확인하거나 아래 'Claude에게 물어보기'로 한국어 요약을 받으세요.")
+        BodyState.Failed -> Note("공고 본문을 받지 못했습니다. 인터넷 연결을 확인하거나 원문을 여세요.")
+        is BodyState.Done -> {
+            val translated = canTranslate && !showOriginal
+            val doneCount = ko.count { it != null }
+            val sub = when {
+                !st.enabled -> "원문 · 설정에서 자동 번역을 켤 수 있음"
+                !st.ready -> "원문 · 번역 모델을 아직 받지 않음"
+                showOriginal -> "원문"
+                doneCount < b.lines.size -> "한국어 자동 번역 중 $doneCount/${b.lines.size}"
+                else -> "한국어 자동 번역 · 기계 번역이라 원문이 우선"
+            }
+            Fold("공고 본문", sub, startOpen = true) {
+                if (st.enabled && !st.ready) {
+                    Note(if (st.downloading) "번역 모델을 받는 중입니다…" else "번역 모델(언어마다 약 30MB)을 받으면 본문과 제목이 한국어로 보입니다. Wi-Fi에 연결되면 자동으로 받습니다.")
+                    if (!st.downloading) OutlinedButton(onClick = t.download) { Text("지금 받기") }
+                }
+                if (canTranslate) {
+                    TextButton(onClick = { showOriginal = !showOriginal }) { Text(if (showOriginal) "번역 보기" else "원문 보기", fontSize = 13.sp) }
+                }
+                b.lines.forEachIndexed { i, l ->
+                    val text = if (translated) ko.getOrNull(i) ?: l else l
+                    val head = l.length <= 60 && !l.startsWith("•") && (l.endsWith(":") || l.endsWith("：") || l == l.uppercase() && l.any { it.isLetter() })
+                    Text(text, fontSize = 14.sp, lineHeight = 21.sp,
+                        fontWeight = if (head) FontWeight.Bold else FontWeight.Normal,
+                        color = if (translated && ko.getOrNull(i) == null) X.c.muted else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = if (head) 8.dp else 2.dp))
+                }
+            }
         }
     }
 }
