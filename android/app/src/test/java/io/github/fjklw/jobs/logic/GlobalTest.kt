@@ -74,4 +74,11 @@ class GlobalTest {
         assertEquals("호주·일본", shortLocation(job("b", countries = listOf("호주", "일본"))))
         assertEquals("대전", shortLocation(Job(key = "k", title = "t", company = "c", location = "대전")))
     }
+
+    @Test fun `중국 공고는 중국어 번역 질문`() {
+        val cn = claudePrompt(job("c", countries = listOf("중국")), null, global = true)
+        assertTrue(cn.contains("중국어 공고") && cn.contains("Z 비자"))
+        val us = claudePrompt(job("u"), null, global = true)
+        assertTrue(us.contains("영문 공고") && !us.contains("중국어"))
+    }
 }

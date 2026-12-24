@@ -36,6 +36,11 @@ COUNTRY_WORDS: list[tuple[str, list[str]]] = [
     ("한국", ["korea", "republic of korea", "seoul", "busan", "daejeon", "pangyo"]),
     ("일본", ["japan", "tokyo", "osaka", "nagoya"]),
     ("대만", ["taiwan", "taipei", "kaohsiung"]),
+    ("홍콩", ["hong kong", "香港"]),
+    ("중국", ["china", "prc", "beijing", "shanghai", "shenzhen", "guangzhou", "chengdu", "hangzhou", "suzhou", "nanjing", "wuhan",
+              "xi'an", "xian", "tianjin", "chongqing", "dongguan", "zhuhai", "hefei", "changsha", "qingdao", "xiamen", "shenyang",
+              "harbin", "zhengzhou", "jinan", "ningbo", "wuxi", "mianyang", "nanchang", "guiyang", "kunming",
+              "中国", "北京", "上海", "深圳", "广州", "成都", "杭州", "苏州", "南京", "武汉", "西安", "天津", "重庆", "东莞", "珠海"]),
     ("싱가포르", ["singapore"]),
     ("호주", ["australia", "sydney", "melbourne", "canberra", "perth", "adelaide", "brisbane", "new south wales", "victoria, australia"]),
     ("뉴질랜드", ["new zealand", "nz", "auckland", "wellington", "christchurch", "mahia", "warkworth", "waikato"]),
@@ -94,7 +99,7 @@ ISO = {"US": "미국", "GB": "영국", "UK": "영국", "DE": "독일", "FR": "�
        "BE": "벨기에", "CH": "스위스", "AT": "오스트리아", "IE": "아일랜드", "PL": "폴란드", "CZ": "체코", "RO": "루마니아",
        "EE": "에스토니아", "LV": "라트비아", "LT": "리투아니아", "FI": "핀란드", "SE": "스웨덴", "NO": "노르웨이", "DK": "덴마크",
        "PT": "포르투갈", "GR": "그리스", "UA": "우크라이나", "IL": "이스라엘", "AE": "아랍에미리트", "SA": "사우디아라비아",
-       "IN": "인도", "CA": "캐나다", "AU": "호주", "NZ": "뉴질랜드", "JP": "일본", "KR": "한국", "TW": "대만", "SG": "싱가포르",
+       "IN": "인도", "CA": "캐나다", "AU": "호주", "NZ": "뉴질랜드", "JP": "일본", "KR": "한국", "TW": "대만", "CN": "중국", "HK": "홍콩", "SG": "싱가포르",
        "RW": "르완다", "GH": "가나", "NG": "나이지리아", "KE": "케냐", "CI": "코트디부아르", "BR": "브라질", "MX": "멕시코"}
 _BY_NAME = {w: name for name, words in COUNTRY_WORDS for w in words}
 # 긴 말부터 (예: 'new south wales' 가 'wales' 보다 먼저 → 영국으로 잘못 잡히지 않게)
@@ -128,9 +133,9 @@ _REMOTE = re.compile(r"\b(remote|anywhere|home office|homeoffice)\b")
 # ---------------------------------------------------------------- 국적·보안인가·비자
 _NATION = {"germany": "독일", "france": "프랑스", "u.s.": "미국", "us": "미국", "united states": "미국", "american": "미국", "australian": "호주", "australia": "호주",
            "uk": "영국", "united kingdom": "영국", "british": "영국", "japanese": "일본", "taiwanese": "대만", "uae": "아랍에미리트",
-           "eu": "EU", "german": "독일", "french": "프랑스", "canadian": "캐나다", "israeli": "이스라엘", "korean": "한국",
+           "eu": "EU", "german": "독일", "french": "프랑스", "canadian": "캐나다", "israeli": "이스라엘", "korean": "한국", "chinese": "중국",
            **{f"{p}ü{i}": "독일" for p in ("", "s") for i in (1, 2, 3)}}      # 독일 보안인가 SÜ1~3
-_NATION_ALT = r"u\.s\.|us|united states|american|australian|australia|uk|united kingdom|british|japanese|taiwanese|uae|eu|german|french|canadian|israeli|korean"
+_NATION_ALT = r"u\.s\.|us|united states|american|australian|australia|uk|united kingdom|british|japanese|taiwanese|uae|eu|german|french|canadian|israeli|korean|chinese"
 _CITIZEN = re.compile(rf"(?<![a-z])({_NATION_ALT})\s+(citizens?|citizenship|nationals?|persons?)(?![a-z])"
                       rf"|(?<![a-z])(citizen|citizenship)\s+of\s+(the\s+)?({_NATION_ALT})(?![a-z])", re.I)
 _PERSON_SET = re.compile(r"\b(must be|requires?|required|be)\b.{0,40}\b(citizen|citizenship)\b|\b(citizen|citizenship)\b.{0,30}\b(is |are )?required\b", re.I)
@@ -151,6 +156,10 @@ _CLEAR_NATION = re.compile(rf"(?<![a-z])(u\.s\.|us|uk|australian|australia|briti
 # 요건이 아니라 '있으면 좋음'인 경우 (바로 뒤에 preferred·a plus 등)
 _NICE = re.compile(r"[^.;\n]{0,40}?\b(preferred|desired|desirable|a plus|nice to have|an advantage|advantageous|bonus|helpful|beneficial|von vorteil|wünschenswert|ein plus)\b"
                    r"(?!\s*(:|qualifications|requirements|skills|experience|education|attributes))", re.I)   # 'PREFERRED QUALIFICATIONS' 제목은 아님
+# 중국 공고: '中国国籍' 은 국적, '政审·涉密·保密资格' 은 보안 심사로 봄. '…者优先' 처럼 뒤에 优先·加分 이 오면 우대
+_CN_CIT = re.compile(r"(中国|中华人民共和国)(国籍|公民)")
+_CN_CLR = re.compile(r"政审|政治审查|政治背景审查|涉密|保密资格|保密资质|保密审查|军工保密")
+_CN_NICE = re.compile(r"[^。；;\n]{0,30}?(优先|加分|更佳|为佳)")
 _VISA_NO = re.compile(r"\b(not|unable to|cannot|can't|won't|will not|do not|does not|no)\s+(be able to\s+|currently\s+|offer(ing)?\s+|provide\s+)?"
                       r"(visa\s+|immigration\s+)?sponsor(ship)?\b|\bwithout\s+(the\s+need\s+for\s+)?(visa\s+)?sponsorship\b", re.I)
 _VISA_YES = re.compile(r"\bvisa sponsorship (is |may be )?(available|provided|offered|possible)\b|\b(will|can|able to|happy to) sponsor\b"
@@ -184,6 +193,16 @@ def restriction(text: str, countries: list[str] | None = None) -> str:
             cit.append(n)
     if not need_cit and _PERSON_SET.search(text):
         need_cit = True
+    for m in _CN_CIT.finditer(text):
+        if not _CN_NICE.match(text, m.end()):
+            need_cit = True
+            if "중국" not in cit:
+                cit.append("중국")
+    for m in _CN_CLR.finditer(text):
+        if not _CN_NICE.match(text, m.end()):
+            need_clr = True
+            if "중국" not in clr:
+                clr.append("중국")
     for m in _CLEARANCE.finditer(text):
         if _NICE.match(text, m.end()):
             continue
@@ -226,10 +245,19 @@ _JUNIOR = re.compile(r"\b(new grad|graduate|entry[- ]level|junior|jr\.?|associat
 _ROMAN = re.compile(r"\b(I|II|III|IV|V)\s*(?=$|[-–,(/])")     # 'Engineer II', 'Technician I - Night' (대문자만)
 
 
+_CN_INTERN = re.compile(r"实习")
+_CN_JUNIOR = re.compile(r"应届|校招|届[)）]|毕业生|初级|助理")
+_CN_SENIOR = re.compile(r"资深|高级|专家|总监|主管|负责人|经理|首席|架构师")
+
+
 def career(title: str) -> str:
     t = title or ""
-    if _INTERN.search(t):
+    if _INTERN.search(t) or _CN_INTERN.search(t):
         return "인턴"
+    if _CN_JUNIOR.search(t):
+        return "신입"
+    if _CN_SENIOR.search(t):
+        return "경력"
     if _RANGE.search(t):
         return "신입·경력"
     roman = _ROMAN.search(t)
@@ -276,7 +304,7 @@ def tidy(raw: list[tuple[Job, str]], cfg: cfgmod.Config, today: date) -> list[Jo
             continue
         j.restrict = restriction(text, j.countries)
         j.visa = visa(text)
-        j.career = career(j.title)
+        j.career = career(j.title) or j.career      # 제목으로 모르면 수집처가 준 구분 (중국 校招 → 신입)
         by_key[j.key] = j
 
     # 같은 회사·같은 제목이 근무지만 달리 여러 건이면 하나로 (근무지·나라를 합치고 나머지는 '다른 근무지' 링크로)

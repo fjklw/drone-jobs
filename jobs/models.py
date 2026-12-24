@@ -44,6 +44,6 @@ def norm_company(s: str) -> str:
 
 
 def norm_title(s: str) -> str:
-    """제목 비교용(중복 판정): 괄호 속 회사명·기호·공백 제거"""
+    """제목 비교용(중복 판정): 괄호 속 회사명·기호·공백 제거 (한자는 남김 — 중국 공고 제목이 모두 같아지지 않게)"""
     s = re.sub(r"\[[^\]]*\]|\([^)]*\)|【[^】]*】", "", s or "")
-    return re.sub(r"[^0-9a-zA-Z가-힣]", "", s).lower()
+    return re.sub(r"[^0-9a-zA-Z가-힣\u4e00-\u9fff]", "", s).lower()

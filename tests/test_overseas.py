@@ -92,6 +92,38 @@ class Restriction(unittest.TestCase):
         self.assertEqual(self.r(""), "")
 
 
+class China(unittest.TestCase):
+    def test_restriction(self):
+        r = overseas.restriction
+        self.assertEqual(r("1、中国国籍，能通过政审；2、本科及以上"), "중국 국적·보안인가 필요")
+        self.assertEqual(r("有保密资质者优先"), "")
+        self.assertEqual(r("具有涉密项目经验"), "중국 보안인가 필요")
+        self.assertEqual(r("本科及以上学历，3年以上经验"), "")
+
+    def test_career_and_country(self):
+        self.assertEqual(overseas.career("无人机结构工程师（2027届校招）"), "신입")
+        self.assertEqual(overseas.career("资深软件项目经理"), "경력")
+        self.assertEqual(overseas.career("算法实习生"), "인턴")
+        self.assertEqual(overseas.career("嵌入式软件工程师"), "")
+        self.assertEqual(overseas.countries_of("Shenzhen; Beijing"), ["중국"])
+        self.assertEqual(overseas.countries_of("黄平县", ["CN"]), ["중국"])
+
+    def test_city_and_title(self):
+        from jobs.models import norm_title
+        from jobs.sources.ats import _cn_city
+        self.assertEqual(_cn_city("四川省·成都市"), "Chengdu")
+        self.assertEqual(_cn_city("贵州省·黔东南苗族侗族自治州·黄平县"), "黄平县")
+        # 한자 제목이 모두 빈 글자로 같아져 하나로 합쳐지던 문제
+        self.assertNotEqual(norm_title("硬件工程师"), norm_title("嵌入式软件工程师"))
+
+    def test_exclude_chinese(self):
+        cfg = config.load(overseas.SETTINGS)
+        self.assertFalse(cfg.classify(Job(source="x", id="1", title="财务BP（研发）", company="JOUAV", url="")))
+        j = Job(source="x", id="2", title="飞控算法工程师", company="JOUAV", url="")
+        self.assertTrue(cfg.classify(j))
+        self.assertIn("제어·항법", j.roles)
+
+
 class Visa(unittest.TestCase):
     def test_visa(self):
         self.assertEqual(overseas.visa("Zipline is unable to sponsor work visas for applicants to this position."), "안 함")
@@ -162,7 +194,7 @@ class Classify(unittest.TestCase):
         names = {c.name for c in CFG.companies}
         for company, spec in CFG.sites:
             self.assertIn(company, names, f"[채용 사이트] {company} 가 [분야] 기업 목록에 없음")
-            self.assertIn(spec.split(":")[0], {"greenhouse", "lever", "ashby", "personio", "workday"})
+            self.assertIn(spec.split(":")[0], {"greenhouse", "lever", "ashby", "personio", "workday", "feishu", "zhiye"})
 
 
 class Tidy(unittest.TestCase):

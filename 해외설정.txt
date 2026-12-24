@@ -9,6 +9,9 @@
 #     jobs.ashbyhq.com/XXX                                          → ashby:XXX
 #     XXX.jobs.personio.de (또는 .com)                              → personio:XXX
 #     XXX.wd3.myworkdayjobs.com/사이트                              → workday:XXX/wd3/사이트
+#     XXX.jobs.feishu.cn (중국 飞书招聘)                            → feishu:XXX
+#     XXX.zhiye.com (중국 北森)                                     → zhiye:XXX
+#   중국 회사는 위 두 곳만 읽을 수 있습니다. DJI·亿航·极飞 등이 쓰는 Moka(mokahr.com)는 공고 목록을 암호화해 두어 읽지 않습니다.
 #   회사 이름은 아래 [분야]의 '기업:' 이름과 같아야 그 분야로 분류됩니다.
 #
 # [분야: 이름]
@@ -38,19 +41,23 @@ Hermeus = lever:hermeus
 Vertical Aerospace = ashby:vertical-aerospace
 REGENT = ashby:regent
 Rocket Lab = greenhouse:rocketlab
+# 중국 (2026-12-24 추가)
+Autel Robotics = feishu:iwpirwbutbu     # 道通智能, 선전
+AutoFlight = feishu:autoflight          # 峰飞航空, 상하이·쑤저우 eVTOL (2026-12-24 현재 jobs.autoflight.com 인증서 만료 — 링크가 경고를 띄울 수 있음)
+JOUAV = zhiye:jouav                     # 纵横股份, 청두 (산업용 수직이착륙 무인기·대드론)
 # Airbus = workday:ag/wd3/Airbus    # 2026-12-24: GitHub Actions 서버에서는 429(요청 거부)만 나와 뺌. PC 에서 직접 돌리면 됨
 
 [분야: 방산]
-검색어: defense, defence, military, counter-uas, c-uas, counter-drone, missile, munition, weapon, interceptor, electronic warfare, radar, air defense, air defence, battlespace, strike, mission systems, c2, isr, loitering, hypersonic
+검색어: defense, defence, military, counter-uas, c-uas, counter-drone, missile, munition, weapon, interceptor, electronic warfare, radar, air defense, air defence, battlespace, strike, mission systems, c2, isr, loitering, hypersonic, 军工, 国防, 反无, 反制, 雷达, 电子对抗
 기업: Anduril Industries*, Helsing, Epirus, CHAOS Industries, Mach Industries, Alpine Eagle, Saronic, Picogrid
 
 [분야: 드론]
-검색어: drone, drohne, uav, uas, suas, unmanned, uncrewed, autonomous aircraft, autonomy, multirotor, multicopter, quadcopter, vtol
-기업: Skydio, Zipline, Wing, Neros Technologies, Auterion, DroneShield, Unusual Machines, BRINC, Wingcopter, Elroy Air
+검색어: drone, drohne, uav, uas, suas, unmanned, uncrewed, autonomous aircraft, autonomy, multirotor, multicopter, quadcopter, vtol, 无人机, 无人系统, 飞控, 多旋翼, 垂直起降
+기업: Skydio, Zipline, Wing, Neros Technologies, Auterion, DroneShield, Unusual Machines, BRINC, Wingcopter, Elroy Air, Autel Robotics, JOUAV
 
 [분야: 항공우주]
-검색어: aerospace, aircraft, aviation, avionics, flight, airframe, aerodynamic, aerodynamics, propulsion, gnc, guidance, satellite, spacecraft, space, launch, rocket, evtol, airworthiness
-기업: Hermeus, Vertical Aerospace, REGENT, Rocket Lab*, Airbus*    # Airbus 는 위 [채용 사이트]에서 꺼 둠
+검색어: aerospace, aircraft, aviation, avionics, flight, airframe, aerodynamic, aerodynamics, propulsion, gnc, guidance, satellite, spacecraft, space, launch, rocket, evtol, airworthiness, 航空, 飞行器, 航电, 气动, 适航, 试飞
+기업: Hermeus, Vertical Aerospace, REGENT, Rocket Lab*, Airbus*, AutoFlight    # Airbus 는 위 [채용 사이트]에서 꺼 둠
 
 # 검색어를 찾기 전에 지우는 말 (다른 뜻으로 잘못 걸리는 경우)
 [무시]
@@ -64,16 +71,17 @@ recruiter, recruiting, talent acquisition, sourcer, people partner, people busin
 executive assistant, administrative assistant, office manager, receptionist, workplace, facilities, custodian, janitor, chef, cook, barista, food service, kitchen
 marketing, brand, corporate communications, communications manager, communications specialist, public affairs, events coordinator, social media, content creator, copywriter
 security officer, security guard, truck driver, delivery driver, cdl, warehouse associate, material handler
+财务, 会计, 税务, 出纳, 审计, 法务, 律师, 人力资源, hrbp, 招聘, 薪酬, 行政, 前台, 秘书, 仓储, 仓库, 司机, 保洁, 厨师, 品牌, 营销, 新媒体, 公关, 市场推广
 
 # 직무 분류: 제목·부서 이름에 오른쪽 말이 있으면 그 직무 태그 (검색설정.txt 의 직무 이름과 같게)
 [직무]
-연구개발 = research, scientist, r&d, phd, researcher, member of technical staff
-SW·임베디드 = software, firmware, embedded, developer, devops, sre, site reliability, backend, frontend, full stack, fullstack, machine learning, ml, ai, perception, computer vision, data, cloud, infrastructure, platform engineer, security engineer
-제어·항법 = gnc, guidance, navigation, controls, control systems, flight control, autonomy, autonomous, robotics, motion planning, state estimation, localization
-기계·구조 = mechanical, structures, structural, stress, airframe, thermal, design engineer, composite, propulsion, aerodynamic, aerodynamics, cfd, fea
-전자·통신 = electrical, electronics, hardware engineer, pcb, rf, antenna, power electronics, communications engineer, signal processing, fpga, asic, harness, radar
-생산·품질 = manufacturing, production, quality, technician, assembly, machinist, supply chain, sourcing, procurement, operations, maintenance, logistics
-시험평가 = test, testing, verification, validation, flight test, integration, v&v, qualification
-조종·교육 = pilot, operator, instructor, trainer, training
-영업·사업 = sales, business development, account executive, account manager, program manager, product manager, capture, partnerships, customer success, field engineer, forward deployed, solutions engineer, strategy
-경영지원 = finance, analyst, administrator, coordinator, it support, it specialist, compliance, trade compliance, export control
+연구개발 = research, scientist, r&d, phd, researcher, member of technical staff, 研究, 预研, 总师, 设计保证, 研发, 系统工程师, 系统架构
+SW·임베디드 = software, firmware, embedded, developer, devops, sre, site reliability, backend, frontend, full stack, fullstack, machine learning, ml, ai, perception, computer vision, data, cloud, infrastructure, platform engineer, security engineer, 软件, 嵌入式, 算法, 开发工程师, 前端, 后端, 数据, 视觉, 感知, 测试开发, 运维开发, 网络安全, 架构师, 仿真, 模型, 大模型, ros, 全栈, 数仓
+제어·항법 = gnc, guidance, navigation, controls, control systems, flight control, autonomy, autonomous, robotics, motion planning, state estimation, localization, 飞控, 导航, 控制, 规划, 定位, 自动驾驶, 航线, gis
+기계·구조 = mechanical, structures, structural, stress, airframe, thermal, design engineer, composite, propulsion, aerodynamic, aerodynamics, cfd, fea, 结构, 机械, 气动, 强度, 热设计, 复合材料, 总体, 工装, 模具, 动力, 振动, 工业设计
+전자·통신 = electrical, electronics, hardware engineer, pcb, rf, antenna, power electronics, communications engineer, signal processing, fpga, asic, harness, radar, 硬件, 电子, 电气, 射频, 天线, 电调, 电源, 电机, 通信, 雷达, smt, emc, 传感器, 航电
+생산·품질 = manufacturing, production, quality, technician, assembly, machinist, supply chain, sourcing, procurement, operations, maintenance, logistics, 生产, 制造, 质量, 品质, 工艺, 供应链, 采购, 物流, 交付, 运维, 装配, 供应商, 成本, 放行, 构型, 维修, 车间, 设备工程, 航材, 体系工程师, sqe
+시험평가 = test, testing, verification, validation, flight test, integration, v&v, qualification, 测试, 试飞, 验证, 试验, 适航, 可靠性, 集成, 认证, 四性
+조종·교육 = pilot, operator, instructor, trainer, training, 飞手, 飞行员, 培训, 操控, 飞行技术, 飞行运行, 航务, 签派, 运行标准
+영업·사업 = sales, business development, account executive, account manager, program manager, product manager, capture, partnerships, customer success, field engineer, forward deployed, solutions engineer, strategy, 销售, 商务, 客户经理, 产品经理, 项目经理, 解决方案, 售前, 市场, 政务, 业务经理
+경영지원 = finance, analyst, administrator, coordinator, it support, it specialist, compliance, trade compliance, export control, 数据分析, 合规, IT运维, 专利, 知识产权, 文控, 助理
